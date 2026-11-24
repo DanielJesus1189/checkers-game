@@ -1,0 +1,40 @@
+# Dependências
+node_modules/
+vendor/
+api/vendor/
+
+# Ambiente e segredos (os exemplos ficam versionados)
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Base de dados SQLite (e ficheiros WAL/SHM)
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+# Build e caches
+dist/
+build/
+coverage/
+api/public/build/
+api/public/hot
+api/storage/framework/cache/data/*
+api/storage/framework/sessions/*
+api/storage/framework/testing/*
+api/storage/framework/views/*
+api/storage/logs/*.log
+*.log
+.phpunit.result.cache
+.phpunit.cache/
+
+# Ferramentas e sistema
+.idea/
+.DS_Store
+Thumbs.db
+
+# Ligações geradas por setup-agent-links
+.github/skills/
+.github/copilot-instructions.md
+.opencode/

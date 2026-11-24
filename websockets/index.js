@@ -1,13 +1,10 @@
-import { Server } from "socket.io";
+import { serverStart } from './server.js'
 
-const io = new Server(3000, {
-  cors:{
-    origin: "*"
-  }
-});
+const PORT = process.env.PORT || 3001
+const CORS_ORIGIN = process.env.CORS_ORIGIN || 'http://localhost:5173'
 
-io.on("connection", (socket) => {
-  socket.on("echo",(msg) => {
-    socket.emit("echo", msg);
-  });
-});
+serverStart(PORT, { corsOrigin: CORS_ORIGIN })
+
+console.log(`Socket.io server running on port ${PORT}`)
+console.log(`CORS origin: ${CORS_ORIGIN}`)
+console.log('Waiting for connections...')

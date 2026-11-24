@@ -1,7 +1,8 @@
 {
     "agents": [
         "claude_code",
-        "opencode"
+        "cursor",
+        "zed"
     ],
     "cloud": true,
     "guidelines": true,

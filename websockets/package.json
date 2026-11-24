@@ -1,15 +1,23 @@
 {
-  "name": "websockets",
-  "version": "1.0.0",
-  "description": "",
+  "name": "@checkers/websockets",
+  "version": "0.1.0",
+  "description": "Servidor Socket.IO da plataforma Checkers",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "node index.js"
+    "test": "node --test",
+    "dev": "node --watch index.js",
+    "start": "node index.js",
+    "lint": "eslint ."
   },
-  "keywords": [],
   "type": "module",
   "dependencies": {
+    "@checkers/engine": "file:../packages/checkers-engine",
     "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "globals": "^17.12.0",
+    "eslint": "^10.10.0",
+    "socket.io-client": "^4.8.4"
   }
 }
