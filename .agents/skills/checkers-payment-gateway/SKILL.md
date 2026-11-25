@@ -17,6 +17,11 @@ Payload (igual nos dois):
 ```
 Respostas: **201** sucesso; **422** pedido inválido (com detalhes); outros códigos HTTP e timeouts podem ocorrer e têm de ser tratados.
 
+Nota de verificação (25/11/2026): um smoke test real ao URL publicado devolveu
+`404 Cannot POST /api/payments` (e o mesmo para `/api/withdraws`). Manter os
+caminhos do contrato e tratar esse código como indisponível (`503` na API);
+os testes com `Http::fake` cobrem os fluxos esperados.
+
 ## Validação (o gateway valida, a plataforma TAMBÉM tem de validar antes de chamar)
 | type | reference |
 |---|---|
@@ -32,12 +37,20 @@ Respostas: **201** sucesso; **422** pedido inválido (com detalhes); outros cód
 Referências inválidas (conta inexistente): MBWAY começa por `90`; PAYPAL email começa por `xx`; IBAN começa por `XX`; MB entidade começa por `9`; VISA começa por `40`.
 Fundos insuficientes (débitos acima do limite falham): MBWAY 5 €, PAYPAL 10 €, IBAN 50 €, MB 20 €, VISA 30 €.
 
-## Comissão
-A plataforma retém **10 % fixos** em depósitos e levantamentos. A forma exata de aplicar (o que se envia ao gateway, o que se credita/debita na carteira e como a comissão aparece na auditoria) é decisão do grupo: **registá-la** antes de implementar, e garantir que a auditoria reconcilia (valor pago = crédito ao jogador + comissão).
+## Comissão (decisão implementada na Fase 2)
+A plataforma retém **10 % fixos** em depósitos e levantamentos. Com `exchange_rate = 10` DC/€:
 
-## Boas práticas
-- Transação interna criada com estado `pendente`; só passa a `concluída` com 201 do gateway; em falha fica `falhada` sem alterar o saldo.
-- Levantamento: reservar/debitar o saldo de forma atómica e reverter se o gateway falhar.
-- Mapear 422 do gateway para mensagens úteis ao utilizador; tratar timeouts e 5xx como falha recuperável (sem duplicar o pedido).
-- Testar com os exemplos de simulação acima (um teste por tipo e por limite).
+- Depósito de `value €`: bruto = `value × exchange_rate`; crédito = `floor(bruto × 90 / 100)`; comissão = `bruto − crédito`. Exemplo: `10 €` → `90 DC` creditados e `10 DC` de comissão.
+- Levantamento de `value €`: bruto = `value × exchange_rate`; débito = `ceil(bruto × 100 / 90)`; comissão = `débito − bruto`. Exemplos: `9 €` → `100 DC` debitados (`10 DC` comissão); `1 €` → `12 DC` (`2 DC` comissão).
+- O gateway recebe sempre `{type, reference, value}` com o `value` em euros indicado pelo jogador; a comissão é aplicada apenas na carteira e no livro-razão.
+
+## Implementação / boas práticas
+- Transação interna criada com estado `pending`; só passa a `completed` com `201` do gateway.
+- Depósito: o crédito só entra no saldo após `201`; falha conhecida fica `failed` sem alterar o saldo.
+- Levantamento: verificar saldo e debitar atomicamente antes do gateway; falha conhecida cria uma transação `reversal` com comissão `0`.
+- Mapear `422` do gateway para `errors` da API (`422`); outros códigos e timeouts devolvem `503` ao cliente.
+- Timeout não tem reenvio automático: a transação fica `pending` com `failure_reason` para reconciliação manual.
+- Usar `Idempotency-Key` (ou campo `idempotency_key`) guardada por utilizador; repetir a chave devolve a transação original.
+- Limites API: depósito `10/min`, levantamento `5/min`, por utilizador.
+- Testar com os exemplos de simulação acima (um teste por tipo e por limite) com `Http::fake`.
 - No frontend, mostrar campo de referência adequado ao tipo escolhido e validar antes de submeter.

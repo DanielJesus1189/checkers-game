@@ -26,8 +26,17 @@ Concluída:
 
 ## Fase 02 - Carteira
 
-Começa a partir da estrutura de API existente; implementar wallet,
-transactions, gateway e serviços.
+Concluída:
+
+- tabelas `settings`, `wallets` (`CHECK (balance >= 0)`) e `transactions`
+- `SettingsService` com cache de 5 min e fallback em `config/checkers.php`
+- `GET /api/settings/public`, `GET /api/wallet`, `/api/wallet/transactions`
+- `POST /api/wallet/deposit` e `/api/wallet/withdraw` com gateway simulado
+- validação local de referências MBWAY/PAYPAL/IBAN/MB/VISA e valor 1–99
+- depósito credita após `201`; levantamento debita antes e reverte falhas conhecidas
+- idempotência por utilizador; resposta ambígua fica `pending` sem reenvio
+- seeders coerentes e Pest: serviços, endpoint, depósito, levantamento, referências
+- contrato da API, modelo de dados e decisões actualizados
 
 ## Fase 03 - Jogos e histórico
 

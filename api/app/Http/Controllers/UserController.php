@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateProfileRequest;
 use App\Http\Requests\UpdateUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\WalletService;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -22,7 +23,7 @@ class UserController extends Controller
         return UserResource::collection(User::query()->orderByDesc('rank')->get());
     }
 
-    public function store(StoreUserRequest $request): JsonResponse
+    public function store(StoreUserRequest $request, WalletService $wallets): JsonResponse
     {
         Gate::authorize('create', User::class);
 
@@ -32,6 +33,8 @@ class UserController extends Controller
             'email',
             'password',
         ]))->refresh();
+
+        $wallets->walletFor($user);
 
         return (new UserResource($user))
             ->response()

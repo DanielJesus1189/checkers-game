@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\PaymentUnavailableException;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\EnsureUserIsNotBlocked;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -49,6 +50,17 @@ return Application::configure(basePath: dirname(__DIR__))
                 'message' => $exception->getMessage() ?: 'Forbidden.',
                 'errors' => (object) [],
             ], 403);
+        });
+
+        $exceptions->render(function (PaymentUnavailableException $exception, Request $request): ?JsonResponse {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            return response()->json([
+                'message' => $exception->getMessage(),
+                'errors' => (object) [],
+            ], 503);
         });
 
         $exceptions->render(function (HttpExceptionInterface $exception, Request $request): ?JsonResponse {

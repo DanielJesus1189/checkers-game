@@ -21,3 +21,22 @@ Checkers acrescenta:
 `uuid`, `end_reason`, `entry_fee`, `prize`, `player1_rank_before`,
 `player1_rank_after`, `player2_rank_before`, `player2_rank_after`, `moves`,
 `is_public`, `tournament_match_id`.
+
+## wallets
+
+`user_id` único com cascata; `balance` inteiro em DC com
+`CHECK (balance >= 0)` criado explicitamente no SQLite. Só `WalletService`
+altera saldos e sempre escreve a transação com `balance_after`.
+
+## transactions
+
+`type` `deposit|withdrawal|reversal`, `status` `pending|completed|failed`,
+`amount` com sinal, `balance_after`, `fee`, `euro_value`, `payment_type`,
+`payment_reference`, `game_id`, `tournament_id`, `idempotency_key` única
+(`{user_id}:{chave}`) e `failure_reason`. Índices por utilizador/estado/tipo.
+
+## settings
+
+`key` única, `type`, `value`. `SettingsService` usa cache de 5 minutos e
+`config/checkers.php` como fallback; a tabela é a fonte de verdade em runtime
+para `exchange_rate` e `fee_percent`.

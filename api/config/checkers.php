@@ -42,6 +42,8 @@ return [
 
     'gateway' => [
         'url' => env('CHECKERS_GATEWAY_URL', 'https://dad-payments-api.vercel.app'),
+        'connect_timeout' => (int) env('CHECKERS_GATEWAY_CONNECT_TIMEOUT', 3),
+        'timeout' => (int) env('CHECKERS_GATEWAY_TIMEOUT', 10),
     ],
 
     // Credencial servidor-a-servidor usada pelos endpoints /api/internal/*.

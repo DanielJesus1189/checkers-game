@@ -6,6 +6,7 @@ use App\Http\Requests\LoginRequest;
 use App\Http\Requests\RegisterUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\WalletService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,11 +15,12 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    public function register(RegisterUserRequest $request): JsonResponse
+    public function register(RegisterUserRequest $request, WalletService $wallets): JsonResponse
     {
         $user = User::create($request->validated())->refresh();
 
-        // Create the user's wallet here when Phase 2 adds wallet persistence.
+        $wallets->walletFor($user);
+
         $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([

@@ -95,6 +95,25 @@ Os valores por defeito vêm de `.agents/skills/checkers-phase-workflow/reference
 | `tournament_entry_fee` | `CHECKERS_TOURNAMENT_ENTRY_FEE` | 10 |
 | `service_token` | `SERVICE_TOKEN` | (segredo, sem valor por omissão) |
 | `gateway_url` | `CHECKERS_GATEWAY_URL` | `https://dad-payments-api.vercel.app` |
+| `gateway_connect_timeout` | `CHECKERS_GATEWAY_CONNECT_TIMEOUT` | 3 segundos |
+| `gateway_timeout` | `CHECKERS_GATEWAY_TIMEOUT` | 10 segundos |
+
+## Decisões da Fase 2 (carteira e pagamentos)
+
+| ID | Decisão | Valor | Justificação |
+|---|---|---|---|
+| D-35 | Fonte de verdade das configurações | Tabela `settings` em runtime; `config/checkers.php` como fallback; cache de 5 min invalidada por `put()` | Permite alterar câmbio/comissão sem deploy sem perder valores por omissão. |
+| D-36 | Arredondamento do depósito | `crédito = floor(valor_bruto × (100 − comissão%) / 100)`; comissão = bruto − crédito | Inteiros DC sem fracções; auditoria reconcilia crédito + comissão com o valor bruto. |
+| D-37 | Arredondamento do levantamento | `débito = ceil(valor_bruto × 100 / (100 − comissão%))`; comissão = débito − bruto | Garante a comissão exacta sem criar saldo negativo; `9 €` debita `100 DC`, `1 €` debita `12 DC`. |
+| D-38 | Ordem e reversão no levantamento | Verificar saldo e debitar em `DB::transaction` antes do gateway; falha conhecida cria transação `reversal` com comissão `0` | O saldo fica reservado durante a chamada externa e a reversão é auditável. |
+| D-39 | Idempotência | Chave opcional guardada por utilizador como `{user_id}:{chave}`; repetir devolve a transação original e não repete o gateway | Evita duplos créditos/débitos em retries; chaves não são partilhadas entre jogadores. |
+| D-40 | Resultado do gateway | `201` conclui; `422` → `errors` + transação falhada/reversão; outros códigos → `503`; timeout → `503` com transação `pending` | O cliente recebe erros úteis; uma resposta ambígua nunca é reenviada automaticamente. |
+| D-41 | Limites de pedidos | Depósito `10/min`, levantamento `5/min`, por utilizador | Protege o gateway simulado e a carteira sem penalizar outros utilizadores. |
+| D-42 | Invariante do saldo | `wallets.balance` tem `CHECK (balance >= 0)` e só `WalletService` altera saldos | Defesa em profundidade: mesmo fora da aplicação não é possível saldo negativo. |
+
+Nota: D-06 continua válido para a ordem de operações, mas a implementação
+regista também a transação `pending` antes da chamada ao gateway; a confirmação
+só acontece com `201`.
 
 ## Alterações aos valores por defeito
 

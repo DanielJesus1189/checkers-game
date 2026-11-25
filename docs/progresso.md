@@ -44,6 +44,30 @@ Atualizado a cada tarefa. Uma fase só fecha quando todos os critérios de concl
 - [ ] **Confirmar com o professor** que a stack (Laravel + SQLite, Node + Socket.IO, Vue 3) e o gateway de pagamentos não são substituições que exijam aprovação escrita. Não bloqueia as fases seguintes; fazer antes da entrega.
 - [ ] **Primeiro deploy vazio na ESTG** quando o acesso estiver disponível: API, servidor WebSocket e build do frontend, apenas com a rota de saúde. Registar URLs e processo em `docs/deploy.md` (a criar na Fase 15).
 
+## Fase 02 — API: carteira e pagamentos
+
+- [x] Tabelas `settings`, `wallets` e `transactions` com `CHECK (balance >= 0)`
+- [x] `SettingsService` com cache e fallback para `config/checkers.php`
+- [x] `GET /api/settings/public` sem autenticação
+- [x] `GET /api/wallet` e `GET /api/wallet/transactions` com filtros e paginação
+- [x] `POST /api/wallet/deposit` e `POST /api/wallet/withdraw` com gateway simulado
+- [x] Validação local das cinco referências e do valor inteiro 1–99
+- [x] Idempotência por utilizador e reconciliação manual de respostas ambíguas
+- [x] Saldo debitado atomicamente antes do gateway; reversão em falhas conhecidas
+- [x] Seeders de configurações e carteiras coerentes com o livro-razão
+- [x] Testes Pest de serviços, endpoint, depósitos, levantamentos, referências e coerência dos seeders
+- [x] Contrato da API, modelo de dados e decisões actualizados
+
+**Verificação externa (25/11/2026):** o gateway simulado respondeu `404` em
+`POST /api/payments` e `POST /api/withdraws` (`Cannot POST ...`); a implementação
+mantém o contrato do Anexo A e mapeia esse código para `503`, sem creditar o
+depósito e revertendo o levantamento. Os testes com `Http::fake` cobrem os fluxos
+`201`, `422`, `5xx` e timeout.
+
+**Primeira tarefa da Fase 3**: implementar o fecho interno de jogos com
+idempotência debitando a entrada ranked e creditando o prémio na mesma
+transação em que o rank é actualizado.
+
 ## Fases seguintes
 
 **Estado parcial pós-migração**
@@ -54,7 +78,7 @@ Atualizado a cada tarefa. Uma fase só fecha quando todos os critérios de concl
   e handlers thin estão preparados; falta o lobby real e o motor.
 
 - [x] Fase 01 — API: autenticação e utilizadores
-- [ ] Fase 02 — API: carteira e pagamentos
+- [x] Fase 02 — API: carteira e pagamentos
 - [ ] Fase 03 — API: jogos e histórico
 - [ ] Fase 04 — API: torneios
 - [ ] Fase 05 — API: administração

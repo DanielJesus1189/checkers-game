@@ -64,6 +64,11 @@ class DatabaseSeeder extends Seeder
             'rank' => 1000,
         ]);
 
+        $this->call([
+            SettingsSeeder::class,
+            WalletSeeder::class,
+        ]);
+
         $activePlayers = User::query()
             ->where('role', UserRole::Player->value)
             ->where('blocked', false)

@@ -38,5 +38,15 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(5)
                 ->by(Str::transliterate($emailKey.'|'.$request->ip()));
         });
+
+        RateLimiter::for('wallet-deposit', function (Request $request): Limit {
+            return Limit::perMinute(10)
+                ->by('deposit|'.($request->user()?->id ?? $request->ip()));
+        });
+
+        RateLimiter::for('wallet-withdraw', function (Request $request): Limit {
+            return Limit::perMinute(5)
+                ->by('withdraw|'.($request->user()?->id ?? $request->ip()));
+        });
     }
 }
