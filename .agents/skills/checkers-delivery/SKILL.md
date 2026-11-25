@@ -10,7 +10,6 @@ Base de execução:
 - API Laravel em `api/`
 - WebSocket em `websockets/`
 - Frontend em `frontend/`
-- Motor em `packages/checkers-engine/`
 - Contratos em `docs/`
 
 Entregáveis: dados demo, deploy ESTG, relatório, Moodle e apresentação.

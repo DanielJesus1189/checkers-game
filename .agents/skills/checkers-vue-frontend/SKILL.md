@@ -34,8 +34,7 @@ description: "Frontend Vue 3.5/Vite 8/Pinia 4/Router 5/Tailwind 4/shadcn-vue/vue
 - Reagir a `auth-error`, `join-confirmed`, `games`, `game-change`,
   `game-error` e `game-over`.
 
-## Motor
+## Jogo
 
-Importar `@checkers/engine` com
-`"@checkers/engine": "file:../packages/checkers-engine"` apenas para apoio
-visual/validação futura; o estado oficial vem do WebSocket.
+O frontend apresenta o estado e envia comandos ao WebSocket; não importa nem
+implementa regras de jogo. O servidor aplica a única regraset hardcoded.

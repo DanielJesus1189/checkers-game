@@ -25,6 +25,7 @@ erDiagram
         string role "player | admin"
         boolean blocked
         integer rank
+        string avatar "nullable"
         datetime deleted_at
     }
 
@@ -100,7 +101,10 @@ erDiagram
 
 Campos herdados do Lab 05: `name`, `email`, `password`, timestamps.
 A migration `2026_11_24_000000_add_checkers_columns_to_users_table.php`
-acrescenta `nickname`, `role`, `blocked`, `rank` e soft deletes.
+acrescenta `nickname`, `role`, `blocked`, `rank` (por omissão `1000`) e soft
+deletes. A migration da Fase 1 `2026_11_25_224715_add_avatar_to_users_table.php`
+acrescenta `avatar` nullable. `nickname` e `email` são únicos; `role` é um enum
+PHP com os valores `player` e `admin`.
 
 ## games
 

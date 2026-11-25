@@ -41,7 +41,12 @@ const handleSubmit = async () => {
   await toast.promise(authStore.login(formData.value), {
     loading: 'Logging in...',
     success: (data) => `Welcome, ${data?.name}`,
-    error: (data) => `[API] ${data?.response?.data?.message ?? 'Login failed'}`,
+    error: (error) => {
+      const response = error?.response?.data
+      const validationMessage = Object.values(response?.errors ?? {}).flat()[0]
+
+      return validationMessage ?? response?.message ?? error?.message ?? 'Login failed.'
+    },
   })
 
   const token = localStorage.getItem('checkers_auth_token')

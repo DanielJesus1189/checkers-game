@@ -38,7 +38,7 @@ websockets/api.js
 - CORS usa `CORS_ORIGIN` do `.env`; nunca `*` por omissão.
 - Rank, saldo e prémios são processados pela API.
 
-## Motor
+## Regras do jogo
 
-O servidor importa `@checkers/engine` pela dependência
-`file:../packages/checkers-engine`; o motor aplica as regras oficiais.
+Implementar uma única regraset hardcoded de Damas portuguesas neste servidor.
+Não criar um pacote de motor partilhado nem suporte para várias regrasets.

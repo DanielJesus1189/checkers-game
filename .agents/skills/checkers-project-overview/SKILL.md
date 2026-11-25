@@ -18,7 +18,6 @@ devem ser usados apenas como referência. A implementação final vive em:
 api/                  Laravel 13, PHP >= 8.3, Sanctum, Pest 5, Pint, Boost
 websockets/           Node >= 22.18, Socket.IO 4.8, ES modules
 frontend/             Vue 3.5, Vite 8, Pinia 4, Router 5, Tailwind 4
-packages/checkers-engine/ motor ESM partilhado
 docs/                 decisões e contratos
 ```
 
@@ -44,7 +43,8 @@ componentes shadcn-vue/vue-sonner.
 ## Princípios
 
 1. `websockets/` valida jogadas e é autoridade do jogo.
-2. `packages/checkers-engine/` é puro e independente de rede/UI/BD.
+2. O WebSocket aplica uma única regraset hardcoded de Damas portuguesas; não
+   existe pacote de motor partilhado nem selecção de regrasets.
 3. Dinheiro e rank só mudam na API, numa transação atómica e idempotente.
 4. Tokens Sanctum são validados no servidor por `GET /api/users/me`.
 5. Todo o valor configurável vive em `settings`, com fallback no ambiente/config.

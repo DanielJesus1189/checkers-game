@@ -17,7 +17,8 @@ a pasta `base/` é temporária e deve ser removida depois da migração.
 - `websockets/`: Node >= 22.18, Socket.IO 4.8, ES modules.
 - `frontend/`: Vue 3.5, Vite 8, Pinia 4, Vue Router 5, Tailwind 4,
   shadcn-vue, vue-sonner e JavaScript.
-- `packages/checkers-engine/`: motor ESM partilhado, `node:test`.
+- O WebSocket implementa a única regraset de Damas portuguesas directamente;
+  não criar um motor partilhado nem regrasets configuráveis.
 - `docs/`: decisões, contratos e progresso.
 
 ## Skills
@@ -28,7 +29,7 @@ a pasta `base/` é temporária e deve ser removida depois da migração.
 | `checkers-phase-workflow` | fases 0-15 e próximo trabalho |
 | `checkers-api-laravel` | API Laravel, recursos, migrations e testes |
 | `checkers-payment-gateway` | depósitos e levantamentos |
-| `checkers-game-engine` | regras e motor |
+| `checkers-game-rules` | regras hardcoded das Damas portuguesas |
 | `checkers-websocket-server` | Socket.IO, jogos e torneios em tempo real |
 | `checkers-vue-frontend` | SPA, Pinia, componentes shadcn-vue e router |
 | `checkers-delivery` | entrega, deploy e apresentação |
@@ -38,8 +39,8 @@ a pasta `base/` é temporária e deve ser removida depois da migração.
 - O servidor WebSocket é autoridade sobre o estado do jogo.
 - Dinheiro e rank só mudam na API em transações atómicas e idempotentes.
 - Não implementar fases futuras enquanto uma fase não estiver fechada.
-- O motor é consumido por `websockets/` e `frontend/` com dependências
-  `file:../packages/checkers-engine`.
+- O servidor WebSocket é a autoridade da única regraset hardcoded; o frontend
+  consome o estado e os eventos do servidor, sem pacote de regras partilhado.
 - Actualizar `docs/contrato-api.md` e `docs/contrato-eventos.md` sempre que
   rotas ou eventos mudarem.
 - Validar via `php artisan test --compact`, Pint, `npm run lint`, `npm run build`

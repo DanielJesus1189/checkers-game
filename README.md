@@ -9,7 +9,6 @@ Plataforma distribuída de Damas portuguesas (DAD 2026/27), baseada no
 frontend/ -> API REST Laravel via axios
 frontend/ -> tempo real via Socket.IO
 websockets/ -> valida os Sanctum tokens contra api/
-websockets/ -> importa packages/checkers-engine/
 api/ -> SQLite, Sanctum, regras económicas e dados persistentes
 ```
 
@@ -18,7 +17,7 @@ api/ -> SQLite, Sanctum, regras económicas e dados persistentes
 - Node.js >= 22.18, Socket.IO 4.8, ES modules.
 - O servidor WebSocket é a autoridade do jogo.
 - Dinheiro e rank só são alterados pela API em transações atómicas e idempotentes.
-- O pacote `packages/checkers-engine/` é importado via dependências `file:`.
+- A única regraset de Damas portuguesas será hardcoded no servidor WebSocket.
 
 ## Estrutura
 
@@ -26,7 +25,6 @@ api/ -> SQLite, Sanctum, regras económicas e dados persistentes
 api/                  Laravel REST API
 websockets/           servidor Socket.IO
 frontend/             SPA Vue
-packages/checkers-engine/  motor ESM partilhado
 docs/                 decisões, contratos e progresso
 .agents/skills/       instruções específicas do projeto
 setup-agent-links.sh  cria ligações para agentes
@@ -56,8 +54,24 @@ php artisan migrate:fresh --seed
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-Contas de demonstração: `test@example.com` / `password` e
-`admin@example.com` / `password`.
+Contas de demonstração (todas usam a password `password`):
+
+- Test User: `test@example.com`
+- Admin: `admin@example.com`
+- Jogadores: `ana.silva@example.com`, `bruno.costa@example.com`,
+  `carla.sousa@example.com`, `diogo.martins@example.com`,
+  `elisa.ferreira@example.com`, `filipe.almeida@example.com`,
+  `gabriela.pinto@example.com`, `hugo.rodrigues@example.com`,
+  `ines.carvalho@example.com`, `joao.ribeiro@example.com`,
+  `katia.lopes@example.com`, `luis.gomes@example.com`,
+  `maria.teixeira@example.com`, `nuno.moreira@example.com`,
+  `olga.fernandes@example.com`, `pedro.santos@example.com`,
+  `rita.nunes@example.com`, `tiago.oliveira@example.com` e
+  `vera.correia@example.com`.
+- Conta bloqueada para testes: `blocked@example.com` (não pode iniciar sessão).
+
+Estas contas são apenas para desenvolvimento local; não use passwords de seed
+em ambientes partilhados ou de produção.
 
 ### WebSocket
 
@@ -75,17 +89,6 @@ cd frontend
 npm install
 Copy-Item .env.example .env
 npm run dev
-```
-
-## Motor partilhado
-
-```text
-websockets/package.json: "@checkers/engine": "file:../packages/checkers-engine"
-frontend/package.json:   "@checkers/engine": "file:../packages/checkers-engine"
-```
-
-```powershell
-npm test --prefix packages/checkers-engine
 ```
 
 ## Variáveis

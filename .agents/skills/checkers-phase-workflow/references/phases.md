@@ -15,24 +15,14 @@ Concluída na base Lab 05:
 
 ## Fase 01 - API - Autenticação e utilizadores
 
-Já existe na base/migração:
+Concluída:
 
-- POST `/api/login`
-- POST `/api/logout`
-- GET `/api/users/me`
-- `User::HasApiTokens`
-- Sanctum, migrations, factories e testes
-- `role`, `blocked`, `nickname`, `rank`, soft deletes
-
-Resta implementar:
-
-- POST `/api/register`
-- logout/revogação definitiva já adaptada
-- perfil público e privado completos
-- edição de password
-- middleware/policies por papel
-- utilizadores bloqueados não autenticam
-- seeder admin já definido
+- POST `/api/register`, login e logout com tokens Sanctum e limites de pedidos
+- Perfil e recursos de utilizador com autorização por papel e propriedade
+- Bloqueio de contas e revogação de tokens
+- Alteração segura da password e expiração configurável dos tokens
+- Enum de papel, avatar, factories e seeders de demonstração
+- Testes Pest, contrato da API e modelo de dados actualizados
 
 ## Fase 02 - Carteira
 
@@ -82,7 +72,8 @@ Painel por role.
 
 ## Fase 09 - Motor de regras
 
-Implementar `packages/checkers-engine/` e testes `node:test`.
+Implementar e testar uma única regraset hardcoded no servidor WebSocket; não
+criar um pacote de motor partilhado nem suporte para regrasets configuráveis.
 
 ## Fase 10 - WebSockets - jogo casual
 

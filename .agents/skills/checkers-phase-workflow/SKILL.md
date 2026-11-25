@@ -1,6 +1,6 @@
 ---
 name: checkers-phase-workflow
-description: "Fluxo de implementação das fases 0 a 15 no projecto rebaseado no Lab 05: uma fase de cada vez, API Laravel/Pest/Pint, frontend Vue, eventos kebab-case Socket.IO, motor partilhado, contratos, verificações e progresso."
+description: "Fluxo de implementação das fases 0 a 15 no projecto rebaseado no Lab 05: uma fase de cada vez, API Laravel/Pest/Pint, frontend Vue, eventos kebab-case Socket.IO, regras hardcoded de Damas portuguesas, contratos, verificações e progresso."
 ---
 
 # Fluxo por fases
@@ -33,6 +33,7 @@ O jogo da memória foi removido.
 
 - Uma fase de cada vez.
 - Dinheiro/rank só mudam na API.
-- `@checkers/engine` é consumido por dependência `file:`.
+- Implementar uma única regraset de Damas portuguesas directamente no servidor
+  WebSocket; não criar pacote partilhado nem abstracção para várias regrasets.
 - Não editar ficheiros Boost geridos.
 - Nunca fixar valores configuráveis no código; usar settings/env.

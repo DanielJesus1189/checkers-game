@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\UserRole;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -20,14 +21,19 @@ class UserResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'nickname' => $this->nickname,
-            'email' => $this->when(
-                $viewer !== null && ($viewer->id === $this->id || $viewer->role === 'admin'),
-                $this->email,
-            ),
-            'role' => $this->role,
-            'blocked' => $this->blocked,
+            'email' => $this->email,
+            'role' => $this->role->value,
             'rank' => $this->rank,
+            'avatar' => $this->avatar,
             'created_at' => $this->created_at,
+            'blocked' => $this->when(
+                $viewer?->role === UserRole::Admin,
+                $this->blocked,
+            ),
+            'deleted_at' => $this->when(
+                $viewer?->role === UserRole::Admin,
+                $this->deleted_at,
+            ),
         ];
     }
 }

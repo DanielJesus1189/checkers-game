@@ -1,81 +1,112 @@
 # Contrato da API REST
 
-Versão: adaptada ao Lab 05. Prefixo: `/api`. JSON.
+Versão: Fase 1, adaptada ao Lab 05. Prefixo: `/api`. Respostas em JSON.
 
-Erros seguem `{ "message": "...", "errors": { campo: [...] } }`.
-Autenticação: `Authorization: Bearer <Sanctum token>`.
-Endpoints internos futuros usam `X-Service-Token`.
+Autenticação: `Authorization: Bearer <Sanctum token>`. Tokens expiram ao fim de
+7 dias por omissão (`SANCTUM_EXPIRATION`, em minutos). Endpoints internos
+futuros usam `X-Service-Token`.
 
-## Endpoints existentes da base
+Erros de validação seguem
+`{ "message": "...", "errors": { "campo": ["..."] } }`. Erros de autenticação,
+autorização e limite de pedidos usam `{ "message": "...", "errors": {} }`.
 
-| Método | Rota | Protecção | Estado |
-|---|---|---|---|
-| `POST` | `/api/login` | público | implementado na migração |
-| `POST` | `/api/logout` | `auth:sanctum` | implementado |
-| `GET` | `/api/users/me` | `auth:sanctum` | implementado |
-| `GET` | `/api/metadata` | público | implementado |
-| `GET` | `/api/games` | `auth:sanctum` | leitura autenticada mínima |
-| `GET` | `/api/games/{id}` | `auth:sanctum` | leitura autenticada mínima |
-| `GET` | `/api/users` | `auth:sanctum` | leitura autenticada mínima |
-| `GET` | `/api/users/{id}` | `auth:sanctum` | leitura autenticada mínima |
-| `POST` | `/api/register` | público | reservado à Fase 1 |
+## Autenticação e sessão
 
-Os recursos `games` e `users` já não são públicos. Os métodos de escrita
-`store/update/destroy` ficam reservados aos controlos de papel da Fase 1.
+| Método | Rota | Protecção | Sucesso | Erros principais |
+|---|---|---|---|---|
+| `POST` | `/api/register` | público, `throttle:register` | `201` | `422` validação/duplicados; `429` limite |
+| `POST` | `/api/login` | público, `throttle:login` | `200` | `422` credenciais inválidas; `403` conta bloqueada; `429` limite |
+| `POST` | `/api/logout` | `auth:sanctum`, conta não bloqueada | `200` | `401` anónimo; `403` bloqueada |
+| `GET` | `/api/users/me` | `auth:sanctum`, conta não bloqueada | `200` | `401` anónimo; `403` bloqueada |
+| `PUT` | `/api/users/me` | `auth:sanctum`, conta não bloqueada | `200` | `401`, `403`, `422` validação |
+| `GET` | `/api/metadata` | público | `200` | — |
 
-## Modelo existente de login
+### Registo
+
+```json
+POST /api/register
+{
+  "name": "Ana Silva",
+  "nickname": "ana-silva",
+  "email": "ana@example.com",
+  "password": "password",
+  "password_confirmation": "password"
+}
+```
+
+Cria sempre um jogador não bloqueado com rank inicial `1000`. Campos `role`,
+`blocked` e `rank` recebidos do cliente são ignorados. A resposta `201` contém
+`token`, `token_type` (`Bearer`) e `user` no formato `UserResource`.
+
+### Login e logout
 
 ```json
 POST /api/login
 { "email": "test@example.com", "password": "password" }
 ```
 
-Resposta:
+O sucesso (`200`) devolve `token`, `token_type` e `user` no formato
+`UserResource`. Credenciais inválidas ou de uma conta apagada logicamente
+devolvem `422`; uma conta bloqueada devolve `403` com uma mensagem explícita.
+Login e registo permitem cinco tentativas por minuto por email e endereço IP.
+
+O logout revoga apenas o token Bearer utilizado nesse pedido.
+
+### Perfil
+
+`GET /api/users/me` devolve `{"data": UserResource}`. O formato base do recurso
+é `id`, `name`, `nickname`, `email`, `role`, `rank`, `avatar` e `created_at`.
+`blocked` e `deleted_at` só são enviados a administradores. Passwords e tokens
+nunca fazem parte do recurso.
 
 ```json
+PUT /api/users/me
 {
-  "token": "1|...",
-  "token_type": "Bearer",
-  "user": {
-    "id": 2,
-    "name": "Test User",
-    "nickname": "test",
-    "role": "player",
-    "blocked": false,
-    "rank": 1000
-  }
+  "name": "Ana Costa",
+  "nickname": "ana-costa",
+  "avatar": null
 }
 ```
 
+Todos os campos são opcionais, mas os campos enviados têm de ser válidos.
+`avatar` é uma string nullable (sem upload). A alteração de password aceita
+`password`, `password_confirmation` e `current_password`; a password actual é
+obrigatória e validada sempre que existe uma nova password.
+
+## Recursos de utilizadores
+
+As rotas usam `auth:sanctum` e recusam utilizadores bloqueados. O middleware
+`role:admin` protege operações administrativas; a `UserPolicy` autoriza acesso
+ao próprio utilizador ou ao administrador.
+
+| Método | Rota | Anónimo | Jogador | Administrador | Sucesso |
+|---|---|---:|---:|---:|---:|
+| `GET` | `/api/users` | `401` | `403` | permitido | `200` |
+| `POST` | `/api/users` | `401` | `403` | permitido | `201` |
+| `GET` | `/api/users/{id}` | `401` | próprio: permitido; outro: `403` | permitido | `200` |
+| `PUT`, `PATCH` | `/api/users/{id}` | `401` | próprio: permitido; outro: `403` | permitido | `200` |
+| `DELETE` | `/api/users/{id}` | `401` | `403` | permitido | `204` |
+
+Jogadores só podem editar `name`, `nickname` e `avatar` no recurso próprio.
+Administradores também podem editar `email`. `role`, `blocked` e `rank` não
+são atribuíveis nestes pedidos. A eliminação administrativa é soft delete.
+
 ## Jogos
 
-`games.type` usa enums literais:
+As rotas actualmente expostas são apenas de leitura; todas exigem
+`auth:sanctum` e conta não bloqueada. Regras mais específicas ficam para a
+Fase 3.
 
-- `C`: casual
-- `R`: ranked
-- `B`: bot
-- `T`: tournament
+| Método | Rota | Protecção | Sucesso |
+|---|---|---|---|
+| `GET` | `/api/games` | `auth:sanctum` | `200` |
+| `GET` | `/api/games/{id}` | `auth:sanctum` | `200` |
 
-`games.status` usa:
+`games.type`: `C` casual, `R` ranked, `B` bot, `T` tournament. `games.status`:
+`PE` pending, `PL` playing, `E` ended, `I` interrupted. `player1_id` representa
+as brancas/creator e `player2_id` representa as pretas.
 
-- `PE`: PEnding
-- `PL`: PLaying
-- `E`: Ended
-- `I`: Interrupted
+## Fases futuras
 
-`player1_id` representa as brancas/creator; `player2_id` representa as pretas.
-
-## Reservado à Fase 1
-
-- `POST /api/register`
-- logout e perfil completos
-- middleware de papel para administrador
-- utilizadores bloqueados
-
-## Reservado à Fase 2 em diante
-
-- wallet/transactions, deposit/withdraw
-- ranked/torneio, prémios, leaderboard
-- endpoints internos `/api/internal/*`
-
-Quando uma rota ou payload mudar, atualizar este documento no mesmo trabalho.
+Wallet/transactions, depósitos/levantamentos, leaderboard, fecho de jogos,
+torneios e endpoints internos `/api/internal/*` ficam fora da Fase 1.

@@ -1,5 +1,4 @@
 import { Server } from 'socket.io'
-import { ENGINE_VERSION } from '@checkers/engine'
 import { handleConnectionEvents } from './events/connection.js'
 import { handleGameEvents } from './events/game.js'
 
@@ -27,8 +26,6 @@ export const serverStart = (port, { corsOrigin = 'http://localhost:5173' } = {})
         handleConnectionEvents(server.io, socket)
         handleGameEvents(server.io, socket)
     })
-
-    console.log(`[Server] Checkers engine version: ${ENGINE_VERSION}`)
 
     return server.io
 }

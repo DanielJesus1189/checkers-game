@@ -14,7 +14,7 @@ Atualizado a cada tarefa. Uma fase só fecha quando todos os critérios de concl
 - [x] Registar decisões e justificações (`docs/decisoes.md`)
 - [x] Criar estrutura base a partir do Lab 05: Laravel, Vue e Node + Socket.IO
 - [x] Configurar SQLite em WAL, Sanctum, CORS, gateway, `SERVICE_TOKEN`
-- [x] Configurar dependências `file:../packages/checkers-engine`
+- [x] Definir uma única regraset hardcoded no servidor WebSocket
 - [x] Frontend preparado para verificar a API e o servidor WebSocket
 - [ ] Confirmar com o professor qualquer substituição de tecnologia
 - [ ] Primeiro deploy vazio na ESTG (assim que houver acesso)
@@ -48,14 +48,12 @@ Atualizado a cada tarefa. Uma fase só fecha quando todos os critérios de concl
 
 **Estado parcial pós-migração**
 
-- [~] Fase 01 — API: login/logout/users/me/Sanctum já existem; falta register,
-  perfis completos, password, policies e testes finais.
 - [~] Fase 03 — API: tabela games Lab 05 já convertida para Checkers; falta
   fecho interno, rank/prémios, histórico e idempotência.
 - [~] Fase 10 — WebSockets: estrutura, ligação, join validado, lobby pattern
   e handlers thin estão preparados; falta o lobby real e o motor.
 
-- [ ] Fase 01 — API: autenticação e utilizadores
+- [x] Fase 01 — API: autenticação e utilizadores
 - [ ] Fase 02 — API: carteira e pagamentos
 - [ ] Fase 03 — API: jogos e histórico
 - [ ] Fase 04 — API: torneios
@@ -63,7 +61,7 @@ Atualizado a cada tarefa. Uma fase só fecha quando todos os critérios de concl
 - [ ] Fase 06 — Frontend: base, autenticação e carteira
 - [ ] Fase 07 — Frontend: histórico, ranking e torneios
 - [ ] Fase 08 — Frontend: painel de administração
-- [ ] Fase 09 — Motor de regras do jogo
+- [ ] Fase 09 — Regras hardcoded das Damas portuguesas
 - [ ] Fase 10 — WebSockets: jogo casual
 - [ ] Fase 11 — WebSockets: ranked e integração com a API
 - [ ] Fase 12 — Espectadores

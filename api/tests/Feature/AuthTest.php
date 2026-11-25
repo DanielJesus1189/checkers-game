@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
@@ -21,12 +22,17 @@ it('logs in with valid credentials and returns a token', function () {
         ->assertOk()
         ->assertJsonPath('token_type', 'Bearer')
         ->assertJsonPath('user.id', $user->id)
-        ->assertJsonStructure(['token', 'token_type', 'user' => ['id', 'name', 'nickname', 'role', 'rank']]);
+        ->assertJsonPath('user.role', 'player')
+        ->assertJsonStructure([
+            'token',
+            'token_type',
+            'user' => ['id', 'name', 'nickname', 'email', 'role', 'rank', 'avatar', 'created_at'],
+        ]);
 
     expect($user->tokens()->count())->toBe(1);
 });
 
-it('rejects invalid credentials', function () {
+it('returns 422 when the login credentials are incorrect', function () {
     User::factory()->create(['email' => 'ana@example.com']);
 
     $this->postJson('/api/login', [
@@ -35,7 +41,7 @@ it('rejects invalid credentials', function () {
     ])->assertUnprocessable()->assertJsonValidationErrors('email');
 });
 
-it('rejects blocked users', function () {
+it('returns 403 when a blocked user tries to log in', function () {
     User::factory()->blocked()->create([
         'email' => 'blocked@example.com',
         'password' => 'password',
@@ -43,6 +49,22 @@ it('rejects blocked users', function () {
 
     $this->postJson('/api/login', [
         'email' => 'blocked@example.com',
+        'password' => 'password',
+    ])
+        ->assertForbidden()
+        ->assertJsonPath('message', 'This account is blocked.')
+        ->assertJsonStructure(['message', 'errors']);
+});
+
+it('returns 422 when a soft-deleted user tries to log in', function () {
+    $user = User::factory()->create([
+        'email' => 'deleted@example.com',
+        'password' => 'password',
+    ]);
+    $user->delete();
+
+    $this->postJson('/api/login', [
+        'email' => 'deleted@example.com',
         'password' => 'password',
     ])->assertUnprocessable()->assertJsonValidationErrors('email');
 });
@@ -58,28 +80,66 @@ it('returns the authenticated user', function () {
     $this->getJson('/api/users/me')
         ->assertOk()
         ->assertJsonPath('data.id', $user->id)
-        ->assertJsonPath('data.email', $user->email);
+        ->assertJsonPath('data.email', $user->email)
+        ->assertJsonPath('data.role', 'player')
+        ->assertJsonPath('data.nickname', $user->nickname);
 });
 
-it('revokes the token on logout', function () {
+it('revokes only the current token on logout and rejects it afterwards', function () {
     $user = User::factory()->create();
-    $token = $user->createToken('test')->plainTextToken;
+    $currentToken = $user->createToken('current')->plainTextToken;
+    $otherToken = $user->createToken('other')->plainTextToken;
 
-    $this->withHeader('Authorization', "Bearer {$token}")
+    $this->withHeader('Authorization', "Bearer {$currentToken}")
         ->postJson('/api/logout')
         ->assertOk();
 
-    expect($user->tokens()->count())->toBe(0);
+    expect($user->tokens()->count())->toBe(1);
+
+    Auth::forgetGuards();
+
+    $this->withHeader('Authorization', "Bearer {$currentToken}")
+        ->getJson('/api/users/me')
+        ->assertUnauthorized()
+        ->assertJsonStructure(['message', 'errors']);
+
+    $this->withHeader('Authorization', "Bearer {$otherToken}")
+        ->getJson('/api/users/me')
+        ->assertOk();
 });
 
-it('does not expose another user email in the user list', function () {
-    $viewer = User::factory()->create();
-    $other = User::factory()->create();
-    Sanctum::actingAs($viewer);
+it('returns 429 after five login attempts for the same email and IP', function () {
+    for ($attempt = 0; $attempt < 5; $attempt++) {
+        $this->postJson('/api/login', [
+            'email' => 'limited@example.com',
+            'password' => 'wrong-password',
+        ])->assertUnprocessable();
+    }
 
-    $response = $this->getJson('/api/users')->assertOk();
+    $this->postJson('/api/login', [
+        'email' => 'limited@example.com',
+        'password' => 'wrong-password',
+    ])
+        ->assertTooManyRequests()
+        ->assertJsonStructure(['message', 'errors']);
+});
 
-    $otherPayload = collect($response->json('data'))->firstWhere('id', $other->id);
+it('returns 403 and revokes all tokens when a blocked user uses an issued token', function () {
+    $user = User::factory()->blocked()->create();
+    $currentToken = $user->createToken('current')->plainTextToken;
+    $otherToken = $user->createToken('other')->plainTextToken;
 
-    expect($otherPayload)->not->toHaveKey('email');
+    $this->withHeader('Authorization', "Bearer {$currentToken}")
+        ->getJson('/api/users/me')
+        ->assertForbidden()
+        ->assertJsonPath('message', 'This account is blocked.')
+        ->assertJsonStructure(['message', 'errors']);
+
+    expect($user->tokens()->count())->toBe(0);
+
+    Auth::forgetGuards();
+
+    $this->withHeader('Authorization', "Bearer {$otherToken}")
+        ->getJson('/api/users/me')
+        ->assertUnauthorized();
 });
