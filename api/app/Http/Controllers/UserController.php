@@ -2,60 +2,32 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateProfileRequest;
 use App\Http\Requests\UpdateUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
-use App\Services\WalletService;
 use Illuminate\Auth\AuthenticationException;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Attributes\Controllers\Authorize;
+use Illuminate\Support\Facades\Storage;
 
 class UserController extends Controller
 {
-    public function index(): AnonymousResourceCollection
-    {
-        Gate::authorize('viewAny', User::class);
-
-        return UserResource::collection(User::query()->orderByDesc('rank')->get());
-    }
-
-    public function store(StoreUserRequest $request, WalletService $wallets): JsonResponse
-    {
-        Gate::authorize('create', User::class);
-
-        $user = User::create($request->safe()->only([
-            'name',
-            'nickname',
-            'email',
-            'password',
-        ]))->refresh();
-
-        $wallets->walletFor($user);
-
-        return (new UserResource($user))
-            ->response()
-            ->setStatusCode(201);
-    }
-
+    #[Authorize('view', 'user')]
     public function show(User $user): UserResource
     {
-        Gate::authorize('view', $user);
-
         return new UserResource($user);
     }
 
+    public function me(Request $request): UserResource
+    {
+        return new UserResource($request->user());
+    }
+
+    #[Authorize('update', 'user')]
     public function update(UpdateUserRequest $request, User $user): UserResource
     {
-        $user->update($request->safe()->only([
-            'name',
-            'nickname',
-            'email',
-            'avatar',
-        ]));
+        $user->update($request->safe()->only(['name', 'nickname', 'email', 'photo_url']));
 
         return new UserResource($user->refresh());
     }
@@ -63,27 +35,26 @@ class UserController extends Controller
     public function updateProfile(UpdateProfileRequest $request): UserResource
     {
         $user = $request->user();
-
         if (! $user instanceof User) {
             throw new AuthenticationException;
         }
-
-        $user->update($request->safe()->only([
-            'name',
-            'nickname',
-            'avatar',
-            'password',
-        ]));
+        $user->update($request->safe()->only(['name', 'nickname', 'photo_url', 'password']));
 
         return new UserResource($user->refresh());
     }
 
-    public function destroy(User $user): Response
+    #[Authorize('update', 'user')]
+    public function patchPhotoURL(Request $request, User $user)
     {
-        Gate::authorize('delete', $user);
+        $data = $request->validate(['photo_url' => 'nullable|string']);
 
-        $user->delete();
+        if ($user->photo_url && Storage::disk('public')->exists('photos/'.$user->photo_url)) {
+            Storage::disk('public')->delete('photos/'.$user->photo_url);
+        }
 
-        return response()->noContent();
+        $user->photo_url = isset($data['photo_url']) ? basename($data['photo_url']) : null;
+        $user->save();
+
+        return new UserResource($user);
     }
 }

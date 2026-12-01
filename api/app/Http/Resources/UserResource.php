@@ -24,7 +24,7 @@ class UserResource extends JsonResource
             'email' => $this->email,
             'role' => $this->role->value,
             'rank' => $this->rank,
-            'avatar' => $this->avatar,
+            'photo_url' => $this->photo_url,
             'created_at' => $this->created_at,
             'blocked' => $this->when(
                 $viewer?->role === UserRole::Admin,

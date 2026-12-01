@@ -1,8 +1,8 @@
 import { addUser, getUserCount, removeUser } from '../state/connection.js'
-import { fetchCurrentUser } from '../api.js'
+import { fetchCurrentUser } from '../api/auth.js'
 
 export const handleConnectionEvents = (io, socket) => {
-    socket.on('join', async (payload = {}) => {
+    socket.on('join', async (payload = {}, ack) => {
         const token = payload.token || socket.handshake.auth?.token
 
         if (!token) {
@@ -31,12 +31,16 @@ export const handleConnectionEvents = (io, socket) => {
                 role: user.role,
                 rank: user.rank,
             })
-            socket.emit('join-confirmed', {
+            const confirmedUser = {
                 id: user.id,
                 name: user.name,
                 nickname: user.nickname,
                 rank: user.rank,
-            })
+            }
+            socket.emit('join-confirmed', confirmedUser)
+            if (typeof ack === 'function') {
+                ack(confirmedUser)
+            }
 
             console.log(`[Connection] User ${user.name} has joined the server`)
             console.log(`[Connection] ${getUserCount()} users online`)

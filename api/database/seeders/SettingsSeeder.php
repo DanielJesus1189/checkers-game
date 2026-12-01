@@ -19,6 +19,9 @@ final class SettingsSeeder extends Seeder
             'currency_symbol' => ['checkers.currency.symbol', 'string'],
             'exchange_rate' => ['checkers.currency.exchange_rate', 'integer'],
             'fee_percent' => ['checkers.fee_percent', 'integer'],
+            'rank_initial' => ['checkers.rank.initial', 'integer'],
+            'rank_k' => ['checkers.rank.k', 'integer'],
+            'ranked_entry_fee' => ['checkers.ranked.entry_fee', 'integer'],
         ];
 
         foreach ($defaults as $key => [$configKey, $type]) {

@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
-use App\Models\Game;
+use App\AdminAction;
+use App\Models\AdminLog;
 use App\Models\User;
-use App\UserRole;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -57,34 +57,52 @@ class DatabaseSeeder extends Seeder
             User::factory()->create($player);
         }
 
-        User::factory()->blocked()->create([
+        $admin = User::query()->where('email', 'admin@example.com')->first();
+        $blocked = User::factory()->blocked()->create([
             'name' => 'Blocked Player',
             'nickname' => 'blocked-player',
             'email' => 'blocked@example.com',
             'rank' => 1000,
+            'blocked_reason' => 'Seeded: policy violation (demo)',
+            'blocked_by' => $admin?->id,
+            'blocked_at' => now(),
         ]);
+
+        $deletedUser = User::factory()->create([
+            'name' => 'Deleted Player',
+            'nickname' => 'deleted-player',
+            'email' => 'deleted@example.com',
+            'rank' => 1000,
+            'admin_note' => 'Seeded note: removed for testing',
+        ]);
+        $deletedUser->delete();
+
+        // Seed a few admin logs
+        if ($admin) {
+            AdminLog::query()->create([
+                'admin_id' => $admin->id,
+                'action' => AdminAction::UserBlocked->value,
+                'target_type' => 'user',
+                'target_id' => $blocked->id,
+                'details' => ['reason' => $blocked->blocked_reason],
+                'ip' => '127.0.0.1',
+                'created_at' => now(),
+            ]);
+            AdminLog::query()->create([
+                'admin_id' => $admin->id,
+                'action' => AdminAction::UserDeleted->value,
+                'target_type' => 'user',
+                'target_id' => $deletedUser->id,
+                'details' => null,
+                'ip' => '127.0.0.1',
+                'created_at' => now(),
+            ]);
+        }
 
         $this->call([
             SettingsSeeder::class,
             WalletSeeder::class,
+            GameSeeder::class,
         ]);
-
-        $activePlayers = User::query()
-            ->where('role', UserRole::Player->value)
-            ->where('blocked', false)
-            ->get();
-
-        for ($i = 0; $i < 15; $i++) {
-            $player1 = $activePlayers->random();
-            $player2 = $activePlayers->where('id', '!=', $player1->id)->random();
-            $isDraw = fake()->boolean(20);
-
-            Game::factory()->create([
-                'player1_id' => $player1->id,
-                'player2_id' => $player2->id,
-                'winner_id' => $isDraw ? null : fake()->randomElement([$player1->id, $player2->id]),
-                'end_reason' => $isDraw ? 'draw_agreed' : fake()->randomElement(['captured', 'blocked', 'resigned', 'timeout']),
-            ]);
-        }
     }
 }

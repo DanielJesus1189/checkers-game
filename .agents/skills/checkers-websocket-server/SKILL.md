@@ -34,7 +34,7 @@ websockets/api.js
 - Validar o token Sanctum chamando `GET /api/users/me` com o Bearer token.
 - Nunca confiar no objecto `user` nem em `userId` enviado pelo cliente.
 - Tirar a identidade do servidor e associar ao socket ID.
-- Rejeitar conta bloqueada com `auth-error`.
+- Rejeitar conta bloqueada com `auth-error` (e em fases de jogo, se a API indicar utilizador bloqueado via verify interno/admin, desligar/rejeitar conforme contrato).
 - CORS usa `CORS_ORIGIN` do `.env`; nunca `*` por omissão.
 - Rank, saldo e prémios são processados pela API.
 

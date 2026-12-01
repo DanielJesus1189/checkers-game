@@ -49,7 +49,7 @@ const handleSubmit = async () => {
     },
   })
 
-  const token = localStorage.getItem('checkers_auth_token')
+  const token = sessionStorage.getItem('token')
   socketStore.emitJoin(token)
   await router.push({ name: 'home' })
 }

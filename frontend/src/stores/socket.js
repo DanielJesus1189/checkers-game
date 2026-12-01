@@ -1,16 +1,14 @@
 import { defineStore } from 'pinia'
 import { inject, ref } from 'vue'
-import { useAuthStore } from './auth'
+import { toast } from 'vue-sonner'
 
 export const useSocketStore = defineStore('socket', () => {
   const socket = inject('socket')
-  const authStore = useAuthStore()
   const joined = ref(false)
   const connected = ref(socket.connected)
 
   const emitJoin = (token) => {
     if (joined.value || !socket.connected) return
-
     socket.auth = { token }
     socket.emit('join', { token })
   }
@@ -21,31 +19,40 @@ export const useSocketStore = defineStore('socket', () => {
     joined.value = false
   }
 
+  const handleConnect = () => {
+    connected.value = true
+    const token = sessionStorage.getItem('token')
+    if (token) emitJoin(token)
+  }
+  const handleDisconnect = () => {
+    connected.value = false
+    joined.value = false
+  }
+  const handleJoinConfirmed = () => {
+    joined.value = true
+  }
+  const handleAuthError = () => {
+    joined.value = false
+  }
+  const handleSocketAuthError = (error) => toast.error(error?.message || 'Socket authentication failed')
+  const handleGameError = (error) => toast.error(error?.message || 'Game error')
+
   const handleConnection = () => {
-    socket.on('connect', () => {
-      connected.value = true
-      if (authStore.isLoggedIn) {
-        emitJoin(localStorage.getItem('checkers_auth_token'))
-      }
-    })
+    socket.off('connect', handleConnect)
+    socket.on('connect', handleConnect)
+    socket.off('disconnect', handleDisconnect)
+    socket.on('disconnect', handleDisconnect)
+    socket.off('join-confirmed', handleJoinConfirmed)
+    socket.on('join-confirmed', handleJoinConfirmed)
+    socket.off('auth-error', handleAuthError)
+    socket.on('auth-error', handleAuthError)
+  }
 
-    socket.on('disconnect', () => {
-      connected.value = false
-      joined.value = false
-    })
-
-    socket.on('auth-error', (error) => {
-      console.error('[Socket] Authentication failed:', error)
-      joined.value = false
-    })
-
-    socket.on('join-confirmed', () => {
-      joined.value = true
-    })
-
-    socket.on('auth-error', () => {
-      joined.value = false
-    })
+  const handleErrorMessages = () => {
+    socket.off('auth-error', handleSocketAuthError)
+    socket.on('auth-error', handleSocketAuthError)
+    socket.off('game-error', handleGameError)
+    socket.on('game-error', handleGameError)
   }
 
   return {
@@ -54,5 +61,6 @@ export const useSocketStore = defineStore('socket', () => {
     emitJoin,
     emitLeave,
     handleConnection,
+    handleErrorMessages,
   }
 })

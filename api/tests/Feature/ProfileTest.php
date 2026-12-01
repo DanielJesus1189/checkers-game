@@ -8,39 +8,39 @@ use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
 
-it('updates the authenticated user name, nickname, and avatar', function () {
+it('updates the authenticated user name, nickname, and photo_url', function () {
     $user = User::factory()->create();
     Sanctum::actingAs($user);
 
     $this->putJson('/api/users/me', [
         'name' => 'Ana Costa',
         'nickname' => 'ana-costa',
-        'avatar' => 'https://example.test/avatars/ana.png',
+        'photo_url' => 'https://example.test/photo_urls/ana.png',
     ])
         ->assertOk()
         ->assertJsonPath('data.name', 'Ana Costa')
         ->assertJsonPath('data.nickname', 'ana-costa')
-        ->assertJsonPath('data.avatar', 'https://example.test/avatars/ana.png');
+        ->assertJsonPath('data.photo_url', 'https://example.test/photo_urls/ana.png');
 
     $this->assertDatabaseHas('users', [
         'id' => $user->id,
         'name' => 'Ana Costa',
         'nickname' => 'ana-costa',
-        'avatar' => 'https://example.test/avatars/ana.png',
+        'photo_url' => 'https://example.test/photo_urls/ana.png',
     ]);
 });
 
-it('allows a player to clear their avatar', function () {
-    $user = User::factory()->create(['avatar' => 'old-avatar.png']);
+it('allows a player to clear their photo_url', function () {
+    $user = User::factory()->create(['photo_url' => 'old-photo_url.png']);
     Sanctum::actingAs($user);
 
-    $this->putJson('/api/users/me', ['avatar' => null])
+    $this->putJson('/api/users/me', ['photo_url' => null])
         ->assertOk()
-        ->assertJsonPath('data.avatar', null);
+        ->assertJsonPath('data.photo_url', null);
 
     $this->assertDatabaseHas('users', [
         'id' => $user->id,
-        'avatar' => null,
+        'photo_url' => null,
     ]);
 });
 

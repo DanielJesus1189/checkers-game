@@ -21,7 +21,7 @@ Concluída:
 - Perfil e recursos de utilizador com autorização por papel e propriedade
 - Bloqueio de contas e revogação de tokens
 - Alteração segura da password e expiração configurável dos tokens
-- Enum de papel, avatar, factories e seeders de demonstração
+- Enum de papel, photo_url, factories e seeders de demonstração
 - Testes Pest, contrato da API e modelo de dados actualizados
 
 ## Fase 02 - Carteira
@@ -40,23 +40,35 @@ Concluída:
 
 ## Fase 03 - Jogos e histórico
 
-Já existe:
+Concluída:
 
-- tabela `games` Lab 05 convertida para Checkers
-- `player1_id`, `player2_id`, `winner_id`
-- enums `C/R/B/T` e `PE/PL/E/I`
-- `uuid`, rank snapshots, `entry_fee`, `prize`, `moves`,
-  `is_public`, `tournament_match_id`
-- resources, requests e factories
-- leitura autenticada mínima de `/api/games`
+- tabela `games` convertida para Checkers com `bot_level` e índices em
+  `player1_id`, `player2_id` e `ended_at`
+- enums `GameType` (`C/R/B/T`), `GameStatus` (`PE/PL/E/I`) e `GameEndReason`,
+  casts no model, relações, scopes e estados de factory
+- `settings` com `rank_initial`, `rank_k` e `ranked_entry_fee`, expostos em
+  `/api/settings/public`
+- `WalletService` com `game_entry`, `game_prize` e `game_refund`, chaves de
+  idempotência por `{user_id}:{purpose}:{uuid}` e `game_id` no ledger
+- middleware `service.token` (`hash_equals`) e
+  `GET /api/internal/auth/verify`
+- `POST /api/internal/games`, `POST /api/internal/games/{uuid}/finish` e
+  `POST /api/internal/games/{uuid}/cancel`: criação por `uuid`, cobrança
+  ranked, Elo, prémio/reembolso, atualização atómica de estatuto e retries
+  sem duplicar efeitos
+- ranking `R`/`T`; dinheiro apenas em `R`; torneios `T` com hook de bracket
+  para a Fase 4 dentro da transação de fecho
+- rotas Lab 05 de escrita de jogos bloqueadas com `403`
+- listagem pública, detalhe autorizado, `GET /api/users/me/games`,
+  `GET /api/leaderboard` e `GET /api/players/{user}` com resources sem
+  dados privados de terceiros
+- seeders coerentes e Pest para autenticação de serviço, cobrança, Elo,
+  prémios, reembolsos, concorrência, histórico e privacidade
+- contrato da API, modelo de dados, decisões e referências de skills
+  actualizados
 
-Resta implementar:
-
-- criação/finalização/cancelamento internos
-- cobrança ranked
-- rank/prémio em transação
-- idempotência
-- histórico e leaderboard
+Próxima fatia: Fase 04 — torneios, incluindo a implementação do hook de
+bracket no fecho de jogos `T`.
 
 ## Fase 04 - Torneios
 

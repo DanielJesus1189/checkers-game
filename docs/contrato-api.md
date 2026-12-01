@@ -1,10 +1,10 @@
 # Contrato da API REST
 
-Versão: Fase 2, adaptada ao Lab 05. Prefixo: `/api`. Respostas em JSON.
+Versão: Fase 3, adaptada ao Lab 05. Prefixo: `/api`. Respostas em JSON.
 
 Autenticação: `Authorization: Bearer <Sanctum token>`. Tokens expiram ao fim de
 7 dias por omissão (`SANCTUM_EXPIRATION`, em minutos). Endpoints internos
-futuros usam `X-Service-Token`.
+usam `X-Service-Token` e **nunca** aceitam um token de jogador em substituição.
 
 Erros de validação seguem
 `{ "message": "...", "errors": { "campo": ["..."] } }`. Erros de autenticação,
@@ -55,7 +55,7 @@ O logout revoga apenas o token Bearer utilizado nesse pedido.
 ### Perfil
 
 `GET /api/users/me` devolve `{"data": UserResource}`. O formato base do recurso
-é `id`, `name`, `nickname`, `email`, `role`, `rank`, `avatar` e `created_at`.
+é `id`, `name`, `nickname`, `email`, `role`, `rank`, `photo_url` e `created_at`.
 `blocked` e `deleted_at` só são enviados a administradores. Passwords e tokens
 nunca fazem parte do recurso.
 
@@ -64,12 +64,16 @@ PUT /api/users/me
 {
   "name": "Ana Costa",
   "nickname": "ana-costa",
-  "avatar": null
+  "photo_url": null
 }
 ```
 
 Todos os campos são opcionais, mas os campos enviados têm de ser válidos.
-`avatar` é uma string nullable (sem upload). A alteração de password aceita
+`POST /api/files/userphoto` aceita uma imagem `photo` (`jpeg`, `png`, `jpg`,
+`gif`, máximo 2 MB) e devolve `photo_url` no formato `/storage/photos/<ficheiro>`.
+`PATCH /api/users/{id}/photo-url` aceita `photo_url` nullable, guarda apenas o
+basename no campo e elimina o ficheiro anterior do disco public. A alteração
+requer autenticacao e aplica a `UserPolicy` (self ou admin). A alteração de password aceita
 `password`, `password_confirmation` e `current_password`; a password actual é
 obrigatória e validada sempre que existe uma nova password.
 
@@ -231,30 +235,174 @@ ao próprio utilizador ou ao administrador.
 | `POST` | `/api/users` | `401` | `403` | permitido | `201` |
 | `GET` | `/api/users/{id}` | `401` | próprio: permitido; outro: `403` | permitido | `200` |
 | `PUT`, `PATCH` | `/api/users/{id}` | `401` | próprio: permitido; outro: `403` | permitido | `200` |
+| `PATCH` | `/api/users/{id}/photo-url` | `401` | próprio: permitido; outro: `403` | permitido | `200` |
 | `DELETE` | `/api/users/{id}` | `401` | `403` | permitido | `204` |
 
-Jogadores só podem editar `name`, `nickname` e `avatar` no recurso próprio.
+Jogadores só podem editar `name`, `nickname` e `photo_url` no recurso próprio.
 Administradores também podem editar `email`. `role`, `blocked` e `rank` não
 são atribuíveis nestes pedidos. A eliminação administrativa é soft delete.
 
-## Jogos
-
-As rotas actualmente expostas são apenas de leitura; todas exigem
-`auth:sanctum` e conta não bloqueada. Regras mais específicas ficam para a
-Fase 3.
-
-| Método | Rota | Protecção | Sucesso |
-|---|---|---|---|
-| `GET` | `/api/games` | `auth:sanctum` | `200` |
-| `GET` | `/api/games/{id}` | `auth:sanctum` | `200` |
+## Jogos e histórico (Fase 3)
 
 `games.type`: `C` casual, `R` ranked, `B` bot, `T` tournament. `games.status`:
-`PE` pending, `PL` playing, `E` ended, `I` interrupted. `player1_id` representa
-as brancas/creator e `player2_id` representa as pretas.
+`PE` pending, `PL` playing, `E` ended, `I` interrupted (também usado para
+cancelamento). `player1_id` representa as brancas/creator e `player2_id` as
+pretas; `null` identifica um convidado.
+
+### Rotas públicas e de jogador
+
+| Método | Rota | Protecção | Sucesso | Erros principais |
+|---|---|---|---|---|
+| `GET` | `/api/games` | pública | `200` | `422`, `429` |
+| `GET` | `/api/games/{game}` | participantes sempre; outros só em jogos `E` públicos de `C`, `R` ou `T` | `200` | `403`, `404` |
+| `GET` | `/api/users/me/games` | `auth:sanctum`, não bloqueado | `200` | `401`, `403`, `422` |
+| `GET` | `/api/leaderboard` | pública | `200` | `429` |
+| `GET` | `/api/players/{user}` | pública | `200` | `404` |
+
+Decisão de visibilidade (D-45): a lista é pública e contém apenas jogos
+terminados, públicos e de tipos `C`, `R` e `T`; jogos de bot ficam fora. O
+detalhe authorized participantes em qualquer estado e espectadores apenas nos
+jogos terminados e públicos. Nenhum destes recursos expõe `email`, `balance`,
+`blocked` ou `role` de outros utilizadores.
+
+`GET /api/games` e `GET /api/games/{game}` devolvem `GameResource` com
+`player1`, `player2` e `winner` resumidos a `id`, `nickname` e `photo_url`,
+`moves` para replay, `ranks`, `duration_seconds`, `entry_fee` e `prize`.
+
+`GET /api/users/me/games` aceita `type` (`C`, `R`, `B`, `T`), `result`
+(`won`, `lost`, `draw`), `from`, `to`, `opponent` (id ou nickname), `page` e
+`per_page` (1–50, por omissão 15). Só inclui jogos terminados do autenticado,
+ordenados por `ended_at` e `id` decrescentes. `GameResource` acrescenta
+`opponent`, `your_result`, `your_rank_change`, `your_prize` e
+`duration_seconds`.
+
+`GET /api/leaderboard` ordena por `rank` desc, depois `wins` desc e `id` asc;
+exclui contas bloqueadas, eliminadas e administradores. Cada entrada contém
+`position`, `id`, `nickname`, `photo_url`, `rank`, `games` e `wins`.
+
+`GET /api/players/{user}` devolve `id`, `nickname`, `photo_url`, `rank`,
+`position`, `games_played`, `wins`, `draws`, `losses` e `win_rate` (`%` com uma
+casa decimal). Contas bloqueadas, eliminadas ou administradores devolvem `404`.
+
+### Escrita de jogos
+
+As rotas Lab 05 `POST /api/games`, `PUT|PATCH /api/games/{game}` e
+`DELETE /api/games/{game}` continuam registadas, mas devolvem `403` com
+`Games can only be written by the game server.`. Só o servidor WebSocket cria
+e fecha jogos, através das rotas internas.
+
+### Rotas internas (servidor WebSocket)
+
+Todas exigem `X-Service-Token` igual a `SERVICE_TOKEN` (`config`); faltando,
+inválido ou com apenas um token de jogador, devolvem `401` com
+`{ "message": "...", "errors": {} }`.
+
+| Método | Rota | Sucesso | Erros principais |
+|---|---|---|---|
+| `GET` | `/api/internal/auth/verify` | `200` | `401` token de jogador ausente/inválido; `403` bloqueado |
+| `POST` | `/api/internal/games` | `201`; `200` se `uuid` repetido | `401`, `403`, `422`, `409` |
+| `POST` | `/api/internal/games/{uuid}/finish` | `200` (também em retry) | `401`, `404`, `409`, `422` |
+| `POST` | `/api/internal/games/{uuid}/cancel` | `200` (também em retry) | `401`, `404`, `409` |
+
+`GET /api/internal/auth/verify` recebe o `Authorization: Bearer <token>` do
+jogador e devolve `data.id`, `nickname`, `role`, `rank`, `balance` e `blocked`.
+
+`POST /api/internal/games`:
+
+```json
+{
+  "uuid": "5b0f...",
+  "type": "R",
+  "player1_id": 1,
+  "player2_id": 2,
+  "bot_level": null,
+  "is_public": true
+}
+```
+
+O jogo é criado em `PL` com `began_at = now()`. Para `R`, a entrada
+`ranked_entry_fee` é debitada a cada jogador via `WalletService` com transação
+`game_entry` e `game_id`. Saldo insuficiente devolve `422` com
+`errors.player1_id` ou `errors.player2_id` nomeando o jogador (D-43); nada é
+cobrado e o jogo não fica gravado. Jogos `R` e `T` exigem dois jogadores
+registados e diferentes; `C` e `B` aceitam convidados (`null`), mas exigem pelo
+menos um jogador registado. Um `uuid` repetido devolve o jogo existente com
+`200`, sem cobrar outra vez (D-44).
+
+`POST /api/internal/games/{uuid}/finish`:
+
+```json
+{
+  "winner_id": 1,
+  "end_reason": "captured",
+  "moves": [{ "from": 1, "to": 5 }],
+  "player1_moves": 12,
+  "player2_moves": 11,
+  "ended_at": "2026-11-27T12:00:00Z"
+}
+```
+
+`winner_id` é `null` num empate e exige um `end_reason` de empate. O vencedor
+tem de ser um dos dois jogadores. Num único `DB::transaction`: atualização
+condicional atómica `PL -> E` (linhas afetadas verificadas), gravação de
+resultado/movimentos/tempo, Elo e atualização dos ranks para `R`/`T`, e prémio
+ou reembolso para `R`. Um segundo `finish` para um jogo já `E` devolve o
+resultado gravado com `200` e não altera nada (D-44). Um jogo `I` ou `PE` devolve
+`409`.
+
+A resposta inclui `data` (`GameResource`) e `settlement` com `winner_id`,
+`winner_nickname`, `rank_changes` (`before`, `after`, `delta`), `prize`,
+`refunds` e `balances`. Jogos `T` chamam o hook de bracket da Fase 4 dentro da
+mesma transação, mas não movem dinheiro: a entrada foi cobrada no registo do
+torneio.
+
+`POST /api/internal/games/{uuid}/cancel` muda `PE` ou `PL` para `I`, reembolsa
+as entradas de `R` com transações `game_refund` e é idempotente. Cancelar um
+jogo `E` devolve `409`.
+
+### Regras económicas e Elo
+
+- Ranked: entrada de `5 DC` por jogador ao começar; vitória paga `2 × 5 = 10 DC`
+  ao vencedor; empate devolve `5 DC` a cada um; cancelamento devolve `5 DC` a
+  cada um. A plataforma fica com `0 DC`.
+- Exemplo de vitória com saldo `100 DC`: jogador A `100 − 5 + 10 = 105 DC`;
+  jogador B `100 − 5 = 95 DC`.
+- Exemplo de empate com saldo `100 DC`: ambos `100 − 5 + 5 = 100 DC`.
+- Elo: `E = 1 / (1 + 10^((Rb − Ra)/400))`,
+  `novo = max(0, round(Ra + K × (S − E)))`, com `S = 1/0.5/0`.
+  Valores de `rank_initial`, `rank_k` e `ranked_entry_fee` vêm de `settings`.
+- Exemplo com ranks iguais (`1000`, `K = 32`): vitória dá `1016`/`984`; empate
+  mantém `1000`/`1000`.
+- Exemplo com ranks `800` e `1200`: `E ≈ 0,0909`; vitória do jogador de `800`
+  dá `round(800 + 32 × 0,9091) = 829` e `1171` ao adversário.
+- Arredondamento (D-46): `round()` do PHP (metade para cima em valor
+  absoluto), aplicado depois do cálculo e antes do limite mínimo `0`.
+- `game_entry`, `game_prize` e `game_refund` são tipos de transação com
+  `game_id`; `balance_after` é sempre o saldo depois da operação.
+
+## Administração (Phase 5)
+
+Base: `/api/admin`, autenticado (`auth:sanctum`), não bloqueado, role `A` (anónimo `401`, utilizador `U` com `403`).
+
+- `GET /api/admin/users` (lista paginada, filtros: search, role, blocked, deleted, rank_min/max, created_from/to, sort, direction)
+- `GET /api/admin/users/{id}` (detalhe + wallet balance, jogos/wins/draws/losses, torneios, últimas 10 transações/jogos)
+- `POST /api/admin/users` (cria utilizador; cria wallet; log `user_created`)
+- `PATCH /api/admin/users/{id}/block` (body `{reason}` obrigatório; revoga tokens; logs)
+- `PATCH /api/admin/users/{id}/unblock` (limpa campos de bloqueio; logs)
+- `PATCH /api/admin/users/{id}/role` (body `{role}` U|A; safeguards; logs)
+- `PATCH /api/admin/users/{id}/note` (body `{note}` nullable; logs)
+- `DELETE /api/admin/users/{id}` (soft delete + safeguards + revoga tokens; logs)
+- `POST /api/admin/users/{id}/restore` (logs)
+- `GET /api/admin/settings` / `PUT /api/admin/settings` (parcial; `fee_percent` e chaves desconhecidas rejeitadas; logs por chave)
+- `GET /api/admin/logs` (filtros admin_id, action, target_type, date_from/to)
+- `GET /api/admin/stats?from=&to=` (métricas agregadas; cache curto)
+- `GET /api/admin/ledger` (filtros; inclui `totals`)
+- `GET /api/admin/ledger/export` (CSV)
+- `GET /api/admin/ledger/reconciliation` (read-only)
+- `GET /api/admin/transactions/{id}`
+
+Safeguards: admin não se pode bloquear/eliminar/demover a si próprio; último admin activo protegido; utilizador com jogo em curso ou inscrição em torneio activo não pode ser eliminado (usar bloqueio). Eliminação é soft delete.
 
 ## Fases futuras
 
-Leaderboard, fecho de jogos com rank/prémios, histórico avançado, torneios,
-administração de configurações e endpoints internos `/api/internal/*` ficam
-fora da Fase 2. A Fase 3 começa pelo fecho idempotente de jogos e actualização
-atómica de rank/prémios.
+Motor de regras e jogo em tempo real (Fases 9–14) ficam fora deste ponto. O bracket de torneio já tem hook no fecho de jogos `T`.

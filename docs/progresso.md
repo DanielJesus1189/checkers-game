@@ -64,24 +64,51 @@ mantém o contrato do Anexo A e mapeia esse código para `503`, sem creditar o
 depósito e revertendo o levantamento. Os testes com `Http::fake` cobrem os fluxos
 `201`, `422`, `5xx` e timeout.
 
-**Primeira tarefa da Fase 3**: implementar o fecho interno de jogos com
-idempotência debitando a entrada ranked e creditando o prémio na mesma
-transação em que o rank é actualizado.
+## Fase 03 — API: jogos e histórico
+
+- [x] Configurações `ranked_entry_fee`, `rank_k` e `rank_initial` semeadas e expostas em `/api/settings/public`
+- [x] Migration nova com `bot_level` e índices em `player1_id`, `player2_id`, `ended_at`
+- [x] Enums `GameType`, `GameStatus` e `GameEndReason`, casts, relações, scopes e estados de factory
+- [x] Ledger com `game_entry`, `game_prize` e `game_refund` ligados por `game_id`
+- [x] Middleware `service.token` com `hash_equals` e `GET /api/internal/auth/verify`
+- [x] `POST /api/internal/games` com cobrança atómica da entrada ranked e idempotência por `uuid`
+- [x] `POST /api/internal/games/{uuid}/finish` com Elo, prémio/reembolso, estatuto atómico e idempotência
+- [x] `POST /api/internal/games/{uuid}/cancel` com reembolso e idempotência
+- [x] Hook de bracket de torneio marcado no fecho de jogos `T`
+- [x] Rotas Lab 05 de escrita de jogos bloqueadas com `403`
+- [x] Histórico pessoal, lista pública, detalhe autorizado, leaderboard e perfil público
+- [x] Resources sem emails de outros utilizadores e sem saldo de terceiros
+- [x] Testes Pest de middleware, cobrança, Elo, prémios, reembolsos, concorrência, histórico e privacidade
+- [x] Seeders com jogos terminados, ranks, prémios e razão coerentes
+- [x] Contrato da API, modelo de dados, decisões e referências de skills actualizados
+
+**Verificação:** `php artisan test --compact` com 157 testes; Pint limpo;
+`migrate:fresh --seed` e `route:list --path=api` (29 rotas, middleware
+confirmado em `-v`) verificados. Smoke HTTP com `SERVICE_TOKEN` temporário:
+criação ranked `201`, finish `200`, retry de finish `200`, cancel depois de
+`E` `409`, cancel de jogo activo `200` com dois reembolsos e retry `200`.
+
+### Alinhamento com o Lab 06
+
+- [x] Migracao Laravel: `photo_url`, codigos de role `A`/`U`, `gamesQuery()` e policy attribute no modelo.
+- [x] Controllers de utilizadores separados entre perfil e administracao; autorizacao com `#[Authorize]`.
+- [x] Upload de foto, armazenamento em disco public, rotas `users/me`, `files/userphoto` e `users/{user}/photo-url`.
+- [x] Frontend com `appSettings`, sessionStorage, perfil, photo_url e menus Lab 06.
+- [x] WebSocket com dotenv, `API_BASE_URL`, axios em `api/auth.js` e join com ack opcional.
+- [x] Contratos, modelo de dados e referencias de skills actualizados.
 
 ## Fases seguintes
 
 **Estado parcial pós-migração**
 
-- [~] Fase 03 — API: tabela games Lab 05 já convertida para Checkers; falta
-  fecho interno, rank/prémios, histórico e idempotência.
 - [~] Fase 10 — WebSockets: estrutura, ligação, join validado, lobby pattern
   e handlers thin estão preparados; falta o lobby real e o motor.
 
 - [x] Fase 01 — API: autenticação e utilizadores
 - [x] Fase 02 — API: carteira e pagamentos
-- [ ] Fase 03 — API: jogos e histórico
-- [ ] Fase 04 — API: torneios
-- [ ] Fase 05 — API: administração
+- [x] Fase 03 — API: jogos e histórico
+- [~] Fase 04 — API: torneios (parcial: base implementada; faltam testes de torneios, seeder dedicado e actualização completa dos docs)
+- [~] Fase 05 — API: administração (implementação core feita: admin users/settings/logs/stats/ledger básicos; faltam testes Phase 5 completos, seeders finais e atualização completa de docs/contrato/modelo/decisões)
 - [ ] Fase 06 — Frontend: base, autenticação e carteira
 - [ ] Fase 07 — Frontend: histórico, ranking e torneios
 - [ ] Fase 08 — Frontend: painel de administração

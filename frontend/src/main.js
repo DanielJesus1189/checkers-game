@@ -5,20 +5,23 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
 
-const API_BASE_URL = `${import.meta.env.VITE_API_URL ?? 'http://localhost:8000'}/api`
-const WS_URL = import.meta.env.VITE_WS_URL ?? 'http://localhost:3001'
+const appSettings = {
+  webSocketBaseUrl: import.meta.env.VITE_WS_BASE_URL ?? 'http://localhost:3001',
+  apiBaseUrl: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api',
+  webBaseUrl: import.meta.env.VITE_WEB_BASE_URL ?? 'http://localhost:8000',
+}
 
 const app = createApp(App)
 
-const socket = io(WS_URL, {
+const socket = io(appSettings.webSocketBaseUrl, {
   transports: ['websocket'],
   auth: {
-    token: localStorage.getItem('checkers_auth_token') || null,
+    token: sessionStorage.getItem('token') || null,
   },
 })
 
 app.provide('socket', socket)
-app.provide('apiBaseURL', API_BASE_URL)
+app.provide('appSettings', appSettings)
 
 app.use(createPinia())
 app.use(router)

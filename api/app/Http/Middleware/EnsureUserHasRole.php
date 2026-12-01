@@ -24,7 +24,16 @@ class EnsureUserHasRole
             throw new AuthenticationException;
         }
 
-        if (! in_array($user->role->value, $roles, true)) {
+        $roleCodes = array_map(
+            fn (string $role): string => match ($role) {
+                'admin' => 'A',
+                'player' => 'U',
+                default => $role,
+            },
+            $roles,
+        );
+
+        if (! in_array($user->role->value, $roleCodes, true)) {
             throw new AuthorizationException('You do not have permission to access this resource.');
         }
 

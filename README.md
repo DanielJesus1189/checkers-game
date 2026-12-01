@@ -51,6 +51,7 @@ Copy-Item .env.example .env
 php artisan key:generate
 New-Item -ItemType File database/database.sqlite -Force
 php artisan migrate:fresh --seed
+php artisan storage:link
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
@@ -96,9 +97,11 @@ npm run dev
 - API: `.env.example` — `FRONTEND_URL`, `CHECKERS_GATEWAY_URL`,
   `CHECKERS_EXCHANGE_RATE`, `CHECKERS_FEE_PERCENT`, `SERVICE_TOKEN`,
   `DB_JOURNAL_MODE=WAL`.
-- WebSocket: `.env.example` — `PORT=3001`, `API_URL`, `CORS_ORIGIN`,
+- WebSocket: `.env.example` — `PORT=3001`, `API_BASE_URL` (inclui `/api`),
+  `CORS_ORIGIN`,
   `SERVICE_TOKEN`.
-- Frontend: `.env.example` — `VITE_API_URL`, `VITE_WS_URL`.
+- Frontend: `.env.example` — `VITE_API_BASE_URL` (inclui `/api`),
+  `VITE_WS_BASE_URL`, `VITE_WEB_BASE_URL`.
 
 ## Verificação
 

@@ -25,7 +25,7 @@ class UpdateProfileRequest extends FormRequest
                 'max:50',
                 Rule::unique('users', 'nickname')->ignore($user),
             ],
-            'avatar' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'photo_url' => ['sometimes', 'nullable', 'string', 'max:255'],
             'password' => ['sometimes', 'required', 'string', 'min:8', 'confirmed'],
             'current_password' => [
                 'required_with:password',

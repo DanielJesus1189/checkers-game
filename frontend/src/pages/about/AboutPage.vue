@@ -24,23 +24,20 @@
 
 <script setup>
 import { inject, onMounted, ref } from 'vue'
+import { useAPIStore } from '@/stores/api'
 
-const apiUrl = `${import.meta.env.VITE_API_URL ?? 'http://localhost:8000'}`
-const wsUrl = import.meta.env.VITE_WS_URL ?? 'http://localhost:3001'
+const appSettings = inject('appSettings')
+const apiUrl = appSettings.apiBaseUrl
+const wsUrl = appSettings.webSocketBaseUrl
 const socket = inject('socket')
 const apiMetadata = ref({})
 const apiError = ref('')
 
 onMounted(async () => {
   try {
-    const response = await fetch(`${apiUrl}/api/metadata`)
-    const body = await response.json()
-
-    if (!response.ok) {
-      throw new Error(body.message || `HTTP ${response.status}`)
-    }
-
-    apiMetadata.value = body
+    const apiStore = useAPIStore()
+    const response = await apiStore.getMetadata()
+    apiMetadata.value = response.data
   } catch (error) {
     apiError.value = error.message
   }

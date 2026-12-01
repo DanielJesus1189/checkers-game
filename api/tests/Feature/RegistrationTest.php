@@ -21,12 +21,12 @@ it('registers a player and returns a Sanctum token with the user resource', func
         ->assertJsonPath('user.name', 'Ana Silva')
         ->assertJsonPath('user.nickname', 'ana-silva')
         ->assertJsonPath('user.email', 'ana@example.com')
-        ->assertJsonPath('user.role', 'player')
+        ->assertJsonPath('user.role', 'U')
         ->assertJsonPath('user.rank', 1000)
         ->assertJsonStructure([
             'token',
             'token_type',
-            'user' => ['id', 'name', 'nickname', 'email', 'role', 'rank', 'avatar', 'created_at'],
+            'user' => ['id', 'name', 'nickname', 'email', 'role', 'rank', 'photo_url', 'created_at'],
         ])
         ->assertJsonMissingPath('user.password')
         ->assertJsonMissingPath('user.blocked');
@@ -45,7 +45,7 @@ it('does not allow public registration to inject role, rank, or blocked status',
         'email' => 'ana@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
-        'role' => 'admin',
+        'role' => 'A',
         'rank' => 9999,
         'blocked' => true,
     ])->assertCreated();

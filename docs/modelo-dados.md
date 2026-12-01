@@ -12,6 +12,7 @@ erDiagram
     USERS ||--|| WALLETS : tem
     USERS ||--o{ TRANSACTIONS : movimenta
     USERS ||--o{ TOURNAMENT_PLAYERS : inscreve
+    USERS ||--o{ ADMIN_LOGS : logs
     TOURNAMENTS ||--o{ TOURNAMENT_PLAYERS : tem
     TOURNAMENTS ||--o{ TOURNAMENT_MATCHES : tem
     TOURNAMENT_MATCHES ||--o| GAMES : cria
@@ -21,6 +22,16 @@ erDiagram
         string type
         text value
     }
+    ADMIN_LOGS {
+        bigint id PK
+        bigint admin_id FK
+        string action
+        string target_type
+        bigint target_id
+        json details "nullable"
+        string ip "nullable"
+        datetime created_at
+    }
 
     USERS {
         bigint id PK
@@ -28,10 +39,14 @@ erDiagram
         string nickname UK
         string email UK
         string password
-        string role "player | admin"
+        string role "U | A"
         boolean blocked
+        datetime blocked_at "nullable"
+        text blocked_reason "nullable"
+        bigint blocked_by "nullable, FK users"
         integer rank
-        string avatar "nullable"
+        string photo_url "nullable"
+        text admin_note "nullable"
         datetime deleted_at
     }
 
@@ -42,6 +57,7 @@ erDiagram
         bigint player2_id FK "black"
         bigint winner_id FK
         enum type "C R B T"
+        string bot_level "nullable"
         enum status "PE PL E I"
         datetime began_at
         datetime ended_at
@@ -71,7 +87,7 @@ erDiagram
     TRANSACTIONS {
         bigint id PK
         bigint user_id FK
-        string type "deposit | withdrawal | reversal"
+        string type "deposit | withdrawal | reversal | game_entry | game_prize | game_refund"
         string status "pending | completed | failed"
         integer amount "signed DC"
         integer balance_after
@@ -118,9 +134,9 @@ erDiagram
 Campos herdados do Lab 05: `name`, `email`, `password`, timestamps.
 A migration `2026_11_24_000000_add_checkers_columns_to_users_table.php`
 acrescenta `nickname`, `role`, `blocked`, `rank` (por omissão `1000`) e soft
-deletes. A migration da Fase 1 `2026_11_25_224715_add_avatar_to_users_table.php`
-acrescenta `avatar` nullable. `nickname` e `email` são únicos; `role` é um enum
-PHP com os valores `player` e `admin`.
+deletes. A migration da Fase 1 `2026_11_25_224715_add_photo_url_to_users_table.php`
+acrescenta `photo_url` nullable. `nickname` e `email` são únicos; `role` é um enum
+PHP com os valores `U` e `A`.
 
 ## games
 
@@ -137,7 +153,15 @@ O Lab 05 mantém `player1_id`, `player2_id`, `winner_id`, `began_at`,
 - `moves`: histórico serializado em JSON.
 - `entry_fee/prize`: valores em DC inteiros.
 - ranks before/after: snapshots para Elo.
-- `is_public`: jogos ranked/tournament são públicos.
+- `is_public`: jogos ranked/tournament são públicos; `C` e `B` podem ser privados.
+- `bot_level`: dificuldade do bot em jogos `B` (nullable).
+- `tournament_match_id`: ligação ao bracket da Fase 4 (nullable).
+- Enums PHP: `GameType`, `GameStatus` e `GameEndReason`, com casts no model.
+
+A migration da Fase 3
+`2026_11_27_215039_add_game_indexes_and_bot_level_to_games_table.php` acrescenta
+`bot_level` e índices em `player1_id`, `player2_id` e `ended_at`. O índice
+composto `(status, type)` e o `uuid` único já existiam na migration Lab 05.
 
 ## wallets
 
@@ -150,21 +174,23 @@ sempre a transação correspondente com `balance_after`.
 ## transactions
 
 Criada pela migration `2026_11_25_232804_create_transactions_table.php`.
-`type`: `deposit`, `withdrawal` ou `reversal`. `status`: `pending`, `completed`
-ou `failed`. `amount` é positivo para entradas e negativo para saídas; `fee`
-é a comissão em DC. `euro_value`, `payment_type` e `payment_reference` descrevem
-operações de pagamento; `game_id` e `tournament_id` ficam disponíveis para o
-fecho de jogos/torneios. `idempotency_key` é única e guardada no formato
-`{user_id}:{chave}`; `failure_reason` explica falhas e estados ambíguos.
-Índices por `(user_id, created_at)`, `(user_id, type)` e `(user_id, status)`.
+`type`: `deposit`, `withdrawal`, `reversal`, `game_entry`, `game_prize` ou
+`game_refund`. `status`: `pending`, `completed` ou `failed`. `amount` é positivo
+para entradas e negativo para saídas; `fee` é a comissão em DC. `euro_value`,
+`payment_type` e `payment_reference` descrevem operações de pagamento;
+`game_id` liga entradas, prémios e reembolsos ao jogo. `idempotency_key` é única
+e guardada no formato `{user_id}:{chave}`; `failure_reason` explica falhas e
+estados ambíguos. Índices por `(user_id, created_at)`, `(user_id, type)`,
+`(user_id, status)` e `game_id`.
 
 ## settings
 
 Criada pela migration `2026_11_25_232802_create_settings_table.php` e semeada
-com `currency_name`, `currency_symbol`, `exchange_rate` e `fee_percent`.
-`SettingsService` lê com cache de 5 minutos e usa `config/checkers.php` como
-fallback; `put()` actualiza a linha e invalida a cache. É a fonte de verdade em
-runtime para câmbio e comissão.
+com `currency_name`, `currency_symbol`, `exchange_rate`, `fee_percent`,
+`rank_initial`, `rank_k` e `ranked_entry_fee`. `SettingsService` lê com cache de
+5 minutos e usa `config/checkers.php` como fallback; `put()` actualiza a linha e
+invalida a cache. É a fonte de verdade em runtime para câmbio, comissão, Elo e
+entrada ranked.
 
 ## Futuras tabelas
 

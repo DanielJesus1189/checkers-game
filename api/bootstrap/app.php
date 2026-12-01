@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\PaymentUnavailableException;
+use App\Http\Middleware\EnsureServiceToken;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\EnsureUserIsNotBlocked;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -23,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => EnsureUserHasRole::class,
             'not-blocked' => EnsureUserIsNotBlocked::class,
+            'service.token' => EnsureServiceToken::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

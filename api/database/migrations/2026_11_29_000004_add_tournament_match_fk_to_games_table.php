@@ -11,8 +11,11 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->string('avatar')->nullable();
+        Schema::table('games', function (Blueprint $table): void {
+            $table->foreign('tournament_match_id')
+                ->references('id')
+                ->on('tournament_matches')
+                ->nullOnDelete();
         });
     }
 
@@ -21,8 +24,8 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->dropColumn('avatar');
+        Schema::table('games', function (Blueprint $table): void {
+            $table->dropForeign(['tournament_match_id']);
         });
     }
 };

@@ -58,4 +58,9 @@ class Transaction extends Model
     {
         return $this->belongsTo(Game::class);
     }
+
+    public function tournament(): BelongsTo
+    {
+        return $this->belongsTo(Tournament::class);
+    }
 }

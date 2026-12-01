@@ -1,55 +1,60 @@
+import { computed, inject, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
 import { useAPIStore } from './api'
-
-const USER_STORAGE_KEY = 'checkers_auth_user'
 
 export const useAuthStore = defineStore('auth', () => {
   const apiStore = useAPIStore()
-  const storedUser = localStorage.getItem(USER_STORAGE_KEY)
-  const currentUser = ref(storedUser ? JSON.parse(storedUser) : undefined)
+  const socket = inject('socket')
+  const currentUser = ref(undefined)
   const isLoggedIn = computed(() => currentUser.value !== undefined)
+  const currentUserID = computed(() => currentUser.value?.id)
 
-  const persistUser = (user) => {
-    currentUser.value = user
-    if (user) {
-      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user))
+  const reloadLocalToken = () => {
+    apiStore.token = sessionStorage.getItem('token') || undefined
+    if (apiStore.token) {
+      apiStore.setAuthenticationHeader(apiStore.token)
     } else {
-      localStorage.removeItem(USER_STORAGE_KEY)
+      apiStore.resetAuthenticationHeader()
     }
   }
 
-  const restoreSession = async () => {
-    if (!apiStore.token) return false
-
+  const loadCurrentUser = async () => {
+    if (!apiStore.token) {
+      currentUser.value = undefined
+      return false
+    }
     try {
       const response = await apiStore.getAuthUser()
-      persistUser(response.data.data ?? response.data)
+      currentUser.value = response.data.data ?? response.data
+      socket.auth = { token: apiStore.token }
+      if (socket.connected) {
+        socket.emit('join', { token: apiStore.token })
+      }
       return true
     } catch {
-      persistUser(undefined)
-      apiStore.postLogout().catch(() => {})
+      currentUser.value = undefined
+      apiStore.resetAuthenticationHeader()
       return false
     }
   }
 
   const login = async (credentials) => {
     await apiStore.postLogin(credentials)
-    const response = await apiStore.getAuthUser()
-    const user = response.data.data ?? response.data
-    persistUser(user)
-    return user
+    await loadCurrentUser()
+    return currentUser.value
   }
 
   const logout = async () => {
     await apiStore.postLogout()
-    persistUser(undefined)
+    currentUser.value = undefined
   }
 
   return {
     currentUser,
     isLoggedIn,
-    restoreSession,
+    currentUserID,
+    reloadLocalToken,
+    loadCurrentUser,
     login,
     logout,
   }

@@ -115,7 +115,34 @@ Nota: D-06 continua válido para a ordem de operações, mas a implementação
 regista também a transação `pending` antes da chamada ao gateway; a confirmação
 só acontece com `201`.
 
+## Decisões da Fase 3 (jogos e histórico)
+
+| ID | Decisão | Valor | Justificação |
+|---|---|---|---|
+| D-43 | Saldo insuficiente ao iniciar ranked | **`422`** com `errors.player1_id` ou `errors.player2_id` nomeando o jogador | Mantém o formato de erro da Fase 2 e dá ao WebSocket um campo accionável; nenhuma carteira é debitada e o jogo não é gravado. |
+| D-44 | Idempotência de jogos | `uuid` é a chave de criação; repetir devolve o jogo com `200`. `finish`/`cancel` repetidos devolvem o resultado gravado com `200`. No razão, chaves `game-entry:{uuid}`, `game-prize:{uuid}` e `game-refund:{uuid}`, prefixadas por `{user_id}:` | Um retry do WebSocket nunca cobra, paga ou reembolsa duas vezes. |
+| D-45 | Visibilidade dos jogos | Lista pública só de jogos `E`, públicos e de tipos `C`, `R`, `T`; detalhe para participantes em qualquer estado e para todos nos jogos públicos terminados; bots fora da lista | Histórico público sem expor jogos privados/activos e sem revelar emails ou saldos. |
+| D-46 | Elo e arredondamento | `E = 1/(1+10^((Rb−Ra)/400))`; `novo = max(0, round(Ra + K × (S−E)))`; `round()` do PHP, com `K`, inicial e entrada lidos de `settings` | Regra determinística e configurável; o limite `0` evita ranks negativos. |
+| D-47 | Jogos de torneio na Fase 3 | Só resultado, rank e histórico; nenhuma cobrança ou prémio por jogo. Hook `advanceTournamentBracket()` no mesmo `DB::transaction` do `finish` | A entrada é cobrada no registo do torneio na Fase 4; o bracket avança atomicamente com o resultado. |
+| D-48 | Histórico pessoal | `GET /api/users/me/games` inclui apenas jogos terminados; filtros `type`, `result`, `opponent`, `from`, `to` e paginação até 50 | Resultados `won/lost/draw` são bem definidos apenas para jogos terminados. |
+| D-49 | Concorrência no fecho | Atualização condicional atómica `PL -> E` com verificação de linhas afetadas (SQLite ignora `lockForUpdate`) | Um segundo `finish` concorrente não pode pagar o prémio duas vezes. |
+
 ## Alterações aos valores por defeito
 
-- **D-18**: os valores por defeito só definiam o esquema de prémios para 8 e 4 jogadores; foi acrescentado um esquema reconciliado para 16 jogadores.
-- **D-20** e **D-21**: os valores por defeito deixavam o desempate e a não comparência para a implementação; ficam aqui registados para evitar decisões implícitas na Fase 14.
+- **D-18**: os valores por defeito so definiam o esquema de premios para 8 e 4 jogadores; foi acrescentado um esquema reconciliado para 16 jogadores.
+- **D-20** e **D-21**: os valores por defeito deixavam o desempate e a nao comparencia para a implementacao; ficam aqui registados para evitar decisoes implicitas na Fase 14.
+
+## Decisoes da Fase 5 (administracao)
+
+| ID | Decisao | Valor | Justificacao |
+|---|---|---|---|
+| D-50 | `fee_percent` nao editavel | Mostrado no admin, mas `PUT /api/admin/settings` rejeita alteracoes; fixo pelo enunciado | Evita alterar retroativamente a regra de comissoes. |
+| D-51 | Settings editaveis (admin) | `currency_name`, `currency_symbol`, `exchange_rate`, `ranked_entry_fee`, `rank_k`, `rank_initial`, `game_clock_seconds`, `reconnect_grace_seconds` | Apenas estes campos sao alteraveis; alteracoes afetam apenas operacoes futuras. |
+| D-52 | Safeguards de utilizador | Admin nao pode bloquear/eliminar/demover-se a si proprio; ultimo admin ativo protegido; utilizador com jogo em curso (`PE`/`PL`) ou inscricao em torneio ativo nao pode ser eliminado (bloquear em alternativa); eliminacao e soft delete | Protege integridade operacional. |
+| D-53 | Auditoria admin | Toda acao de escrita admin cria registo em `admin_logs` (quem/o que/alvo/old-new/ip/timestamp), append-only | Rastreabilidade das operacoes administrativas. |
+| D-54 | Reconciliation (ledger) | Verifica (a) soma de transacoes completadas == saldo da wallet, (b) cadeia `balance_after` coerente por utilizador (ordem `created_at,id`) | Deteccao de inconsistencias; endpoints read-only. |
+| D-55 | Definicao de "ativo" em stats | Utilizador ativo na janela = jogou jogo terminado/interrompido na janela ou teve transacao na janela (aproximacao) | Metricas operacionais para dashboard admin. |
+| D-56 | Foto de perfil | `photo_url` guarda apenas o basename no disco public em `photos/` e é servido em `/storage/photos/` pela API | Mantem URLs simples, eliminacao segura de ficheiros anteriores e compatibilidade Lab 06. |
+| D-57 | Codigos de papel | `A` (admin) e `U` (utilizador) | Alinha o enum de utilizador com os enums letter-coded do projecto e o Lab 06. |
+| D-58 | Token no frontend | O token Sanctum fica em `sessionStorage` sob `token` | Permite testar duas contas em tabs separadas do mesmo navegador sem cache global em localStorage. |
+| D-59 | Autorizacao de utilizadores | Controller actions usam `#[Authorize]`; `/api/admin/*` continua protegido por `role:admin` | Combina a sintaxe Lab 06 com a protecao administrativa existente do projecto. |

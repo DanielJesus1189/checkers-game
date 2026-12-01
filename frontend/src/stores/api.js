@@ -1,46 +1,70 @@
 import { defineStore } from 'pinia'
 import axios from 'axios'
 import { inject, ref } from 'vue'
+import { toast } from 'vue-sonner'
 
 export const useAPIStore = defineStore('api', () => {
-  const API_BASE_URL = inject('apiBaseURL')
-  const token = ref(localStorage.getItem('checkers_auth_token') || undefined)
+  const appSettings = inject('appSettings')
+  axios.defaults.baseURL = appSettings.apiBaseUrl
 
+  const token = ref(sessionStorage.getItem('token') || undefined)
   if (token.value) {
-    axios.defaults.headers.common.Authorization = `Bearer ${token.value}`
+    setAuthenticationHeader(token.value)
   }
 
-  const setToken = (value) => {
+  function setAuthenticationHeader(value) {
     token.value = value
-    if (value) {
-      localStorage.setItem('checkers_auth_token', value)
-      axios.defaults.headers.common.Authorization = `Bearer ${value}`
-    } else {
-      localStorage.removeItem('checkers_auth_token')
-      delete axios.defaults.headers.common.Authorization
-    }
+    sessionStorage.setItem('token', value)
+    axios.defaults.headers.common.Authorization = `Bearer ${value}`
   }
 
-  const getGames = () => axios.get(`${API_BASE_URL}/games`)
+  function resetAuthenticationHeader() {
+    token.value = undefined
+    sessionStorage.removeItem('token')
+    delete axios.defaults.headers.common.Authorization
+  }
+
+  const getGames = () => axios.get('/games')
+  const getMetadata = () => axios.get('/metadata')
+  const getAuthUser = () => axios.get('/users/me')
+  const putUser = (user) => axios.put(`/users/${user.id}`, user)
+  const patchUserPhoto = (id, photo_url) => axios.patch(`/users/${id}/photo-url`, { photo_url })
+  const uploadProfilePhoto = async (file) => {
+    const formData = new FormData()
+    formData.append('photo', file)
+    const uploadPromise = axios.post('/files/userphoto', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    toast.promise(uploadPromise, {
+      loading: 'Uploading profile photo...',
+      success: () => 'Profile photo uploaded successfully',
+      error: (data) => `Error uploading photo - ${data?.response?.data?.message}`,
+    })
+    return uploadPromise
+  }
 
   const postLogin = async (credentials) => {
-    const response = await axios.post(`${API_BASE_URL}/login`, credentials)
-    setToken(response.data.token)
+    const response = await axios.post('/login', credentials)
+    setAuthenticationHeader(response.data.token)
     return response.data
   }
 
   const postLogout = async () => {
-    await axios.post(`${API_BASE_URL}/logout`)
-    setToken(undefined)
+    await axios.post('/logout')
+    resetAuthenticationHeader()
   }
-
-  const getAuthUser = () => axios.get(`${API_BASE_URL}/users/me`)
 
   return {
     token,
+    setAuthenticationHeader,
+    resetAuthenticationHeader,
     getGames,
+    getMetadata,
+    getAuthUser,
+    putUser,
+    patchUserPhoto,
+    uploadProfilePhoto,
     postLogin,
     postLogout,
-    getAuthUser,
   }
 })

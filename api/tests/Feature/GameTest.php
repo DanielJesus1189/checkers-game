@@ -7,42 +7,86 @@ use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
 
-it('requires authentication to list games', function () {
-    $this->getJson('/api/games')->assertUnauthorized();
-});
-
-it('lists checkers games with players and enums', function () {
+it('lists only finished public non-bot games without authentication', function () {
     $player1 = User::factory()->create();
     $player2 = User::factory()->create();
 
-    $game = Game::factory()->create([
+    $visible = Game::factory()->ranked()->finished()->create([
         'player1_id' => $player1->id,
         'player2_id' => $player2->id,
         'winner_id' => $player1->id,
-        'type' => 'R',
-        'status' => 'E',
-        'end_reason' => 'captured',
     ]);
 
-    Sanctum::actingAs($player1);
+    Game::factory()->casual()->create(['is_public' => false]);
+    Game::factory()->bot()->create(['is_public' => true]);
+    Game::factory()->casual()->playing()->create(['is_public' => true]);
 
-    $response = $this->getJson('/api/games')->assertOk()->assertJsonCount(1, 'data');
-
-    $response
-        ->assertJsonPath('data.0.uuid', $game->uuid)
+    $response = $this->getJson('/api/games')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.uuid', $visible->uuid)
         ->assertJsonPath('data.0.type', 'R')
         ->assertJsonPath('data.0.status', 'E')
         ->assertJsonPath('data.0.player1.id', $player1->id)
         ->assertJsonPath('data.0.player2.id', $player2->id)
         ->assertJsonPath('data.0.winner.id', $player1->id);
+
+    $response->assertJsonMissingPath('data.0.player1.email')
+        ->assertJsonMissingPath('data.0.player2.email')
+        ->assertJsonMissingPath('data.0.winner.email');
 });
 
-it('shows a single game to an authenticated user', function () {
-    $game = Game::factory()->create(['type' => 'C', 'status' => 'PL']);
-    Sanctum::actingAs(User::factory()->create());
+it('lets participants see a private unfinished game but hides it from everyone else', function () {
+    $player1 = User::factory()->create();
+    $player2 = User::factory()->create();
+    $outsider = User::factory()->create();
+
+    $game = Game::factory()->casual()->playing()->create([
+        'player1_id' => $player1->id,
+        'player2_id' => $player2->id,
+        'is_public' => false,
+    ]);
+
+    Sanctum::actingAs($player1);
+    $this->getJson("/api/games/{$game->id}")
+        ->assertOk()
+        ->assertJsonPath('data.uuid', $game->uuid);
+
+    Sanctum::actingAs($outsider);
+    $this->getJson("/api/games/{$game->id}")->assertForbidden();
+
+    $this->app['auth']->forgetGuards();
+    $this->getJson("/api/games/{$game->id}")->assertForbidden();
+});
+
+it('allows anonymous spectators to read a public finished game with replay moves', function () {
+    $game = Game::factory()->ranked()->finished()->create([
+        'moves' => [['from' => 1, 'to' => 5]],
+    ]);
 
     $this->getJson("/api/games/{$game->id}")
         ->assertOk()
-        ->assertJsonPath('data.id', $game->id)
-        ->assertJsonPath('data.uuid', $game->uuid);
+        ->assertJsonPath('data.status', 'E')
+        ->assertJsonPath('data.moves.0.from', 1)
+        ->assertJsonMissingPath('data.player1.email');
 });
+
+it('locks the lab-era game writes for authenticated players', function (string $method, string $uri, array $data = []) {
+    $player = User::factory()->create();
+    $game = Game::factory()->create([
+        'player1_id' => $player->id,
+    ]);
+
+    Sanctum::actingAs($player);
+
+    $this->json($method, str_replace('{game}', (string) $game->id, $uri), $data)
+        ->assertForbidden()
+        ->assertJsonPath('message', 'Games can only be written by the game server.');
+
+    expect(Game::query()->count())->toBe(1);
+})->with([
+    'create' => ['POST', '/api/games', ['type' => 'R']],
+    'update' => ['PUT', '/api/games/{game}', ['status' => 'E']],
+    'patch' => ['PATCH', '/api/games/{game}', ['status' => 'E']],
+    'delete' => ['DELETE', '/api/games/{game}', []],
+]);

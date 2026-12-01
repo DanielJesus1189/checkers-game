@@ -22,11 +22,11 @@ it('logs in with valid credentials and returns a token', function () {
         ->assertOk()
         ->assertJsonPath('token_type', 'Bearer')
         ->assertJsonPath('user.id', $user->id)
-        ->assertJsonPath('user.role', 'player')
+        ->assertJsonPath('user.role', 'U')
         ->assertJsonStructure([
             'token',
             'token_type',
-            'user' => ['id', 'name', 'nickname', 'email', 'role', 'rank', 'avatar', 'created_at'],
+            'user' => ['id', 'name', 'nickname', 'email', 'role', 'rank', 'photo_url', 'created_at'],
         ]);
 
     expect($user->tokens()->count())->toBe(1);
@@ -81,7 +81,7 @@ it('returns the authenticated user', function () {
         ->assertOk()
         ->assertJsonPath('data.id', $user->id)
         ->assertJsonPath('data.email', $user->email)
-        ->assertJsonPath('data.role', 'player')
+        ->assertJsonPath('data.role', 'U')
         ->assertJsonPath('data.nickname', $user->nickname);
 });
 

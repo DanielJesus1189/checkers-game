@@ -20,6 +20,11 @@ final class SettingsService
         'currency_symbol' => 'checkers.currency.symbol',
         'exchange_rate' => 'checkers.currency.exchange_rate',
         'fee_percent' => 'checkers.fee_percent',
+        'rank_initial' => 'checkers.rank.initial',
+        'rank_k' => 'checkers.rank.k',
+        'ranked_entry_fee' => 'checkers.ranked.entry_fee',
+        'game_clock_seconds' => 'checkers.game.clock_seconds',
+        'reconnect_grace_seconds' => 'checkers.game.reconnect_grace_seconds',
     ];
 
     /**
@@ -73,6 +78,27 @@ final class SettingsService
         return $fee;
     }
 
+    public function rankInitial(): int
+    {
+        return $this->integer('rank_initial');
+    }
+
+    public function rankK(): int
+    {
+        $k = $this->integer('rank_k');
+
+        if ($k < 1) {
+            throw new InvalidArgumentException('The rank K setting must be positive.');
+        }
+
+        return $k;
+    }
+
+    public function rankedEntryFee(): int
+    {
+        return max(0, $this->integer('ranked_entry_fee'));
+    }
+
     public function put(string $key, string $value, string $type = 'string'): void
     {
         Setting::query()->updateOrInsert(
@@ -99,6 +125,11 @@ final class SettingsService
             ],
             'exchange_rate' => $this->integer('exchange_rate'),
             'fee_percent' => $this->integer('fee_percent'),
+            'rank_initial' => $this->rankInitial(),
+            'rank_k' => $this->rankK(),
+            'ranked_entry_fee' => $this->rankedEntryFee(),
+            'game_clock_seconds' => $this->integer('game_clock_seconds'),
+            'reconnect_grace_seconds' => $this->integer('reconnect_grace_seconds'),
         ];
     }
 }

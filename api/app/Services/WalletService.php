@@ -3,6 +3,9 @@
 namespace App\Services;
 
 use App\Exceptions\InsufficientBalanceException;
+use App\Exceptions\InsufficientGameBalanceException;
+use App\Models\Game;
+use App\Models\Tournament;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Models\Wallet;
@@ -261,6 +264,194 @@ final class WalletService
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate($perPage);
+    }
+
+    public function debitForGame(User $user, int $amount, Game $game): Transaction
+    {
+        if ($amount <= 0) {
+            throw new InvalidArgumentException('A game entry amount must be positive.');
+        }
+
+        $rawKey = sprintf('game-entry:%s', $game->uuid);
+        $existing = $this->findByIdempotencyKey($user, $rawKey);
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        return DB::transaction(function () use ($user, $amount, $game, $rawKey): Transaction {
+            $wallet = $this->walletFor($user);
+
+            $affected = DB::table('wallets')
+                ->where('id', $wallet->id)
+                ->where('balance', '>=', $amount)
+                ->decrement('balance', $amount);
+
+            if ($affected !== 1) {
+                throw new InsufficientGameBalanceException($user);
+            }
+
+            $balanceAfter = (int) DB::table('wallets')
+                ->where('id', $wallet->id)
+                ->value('balance');
+
+            return $this->createTransaction(
+                $wallet,
+                TransactionType::GameEntry,
+                TransactionStatus::Completed,
+                -$amount,
+                $balanceAfter,
+                [
+                    'game_id' => $game->id,
+                    'fee' => 0,
+                    'idempotency_key' => $this->idempotencyKey($user, $rawKey),
+                ],
+            );
+        }, 3);
+    }
+
+    public function debitForTournament(User $user, int $amount, Tournament $tournament): Transaction
+    {
+        if ($amount <= 0) {
+            throw new InvalidArgumentException('A tournament entry amount must be positive.');
+        }
+
+        $rawKey = sprintf('tournament-entry:%d', $tournament->id);
+        $existing = $this->findByIdempotencyKey($user, $rawKey);
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        return DB::transaction(function () use ($user, $amount, $tournament, $rawKey): Transaction {
+            $wallet = $this->walletFor($user);
+
+            $affected = DB::table('wallets')
+                ->where('id', $wallet->id)
+                ->where('balance', '>=', $amount)
+                ->decrement('balance', $amount);
+
+            if ($affected !== 1) {
+                throw new InsufficientGameBalanceException($user);
+            }
+
+            $balanceAfter = (int) DB::table('wallets')
+                ->where('id', $wallet->id)
+                ->value('balance');
+
+            return $this->createTransaction(
+                $wallet,
+                TransactionType::TournamentEntry,
+                TransactionStatus::Completed,
+                -$amount,
+                $balanceAfter,
+                [
+                    'tournament_id' => $tournament->id,
+                    'fee' => 0,
+                    'idempotency_key' => $this->idempotencyKey($user, $rawKey),
+                ],
+            );
+        }, 3);
+    }
+
+    public function creditForGame(
+        User $user,
+        int $amount,
+        TransactionType $type,
+        Game $game,
+        string $purpose,
+    ): Transaction {
+        if ($amount <= 0) {
+            throw new InvalidArgumentException('A game credit amount must be positive.');
+        }
+
+        if (! in_array($type, [TransactionType::GamePrize, TransactionType::GameRefund], true)) {
+            throw new InvalidArgumentException('Only prizes and refunds can be credited for a game.');
+        }
+
+        $rawKey = sprintf('%s:%s', $purpose, $game->uuid);
+        $existing = $this->findByIdempotencyKey($user, $rawKey);
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        return DB::transaction(function () use ($user, $amount, $type, $game, $rawKey): Transaction {
+            $wallet = $this->walletFor($user);
+            $wallet->increment('balance', $amount);
+
+            return $this->createTransaction(
+                $wallet,
+                $type,
+                TransactionStatus::Completed,
+                $amount,
+                (int) $wallet->balance,
+                [
+                    'game_id' => $game->id,
+                    'fee' => 0,
+                    'idempotency_key' => $this->idempotencyKey($user, $rawKey),
+                ],
+            );
+        }, 3);
+    }
+
+    public function creditForTournament(
+        User $user,
+        int $amount,
+        TransactionType $type,
+        Tournament $tournament,
+        string $purpose,
+    ): Transaction {
+        if ($amount <= 0) {
+            throw new InvalidArgumentException('A tournament credit amount must be positive.');
+        }
+
+        if (! in_array($type, [TransactionType::TournamentRefund, TransactionType::TournamentPrize], true)) {
+            throw new InvalidArgumentException('Only refunds and prizes can be credited for a tournament.');
+        }
+
+        $rawKey = sprintf('%s:%d', $purpose, $tournament->id);
+        $existing = $this->findByIdempotencyKey($user, $rawKey);
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        return DB::transaction(function () use ($user, $amount, $type, $tournament, $rawKey): Transaction {
+            $wallet = $this->walletFor($user);
+            $wallet->increment('balance', $amount);
+
+            return $this->createTransaction(
+                $wallet,
+                $type,
+                TransactionStatus::Completed,
+                $amount,
+                (int) $wallet->balance,
+                [
+                    'tournament_id' => $tournament->id,
+                    'fee' => 0,
+                    'idempotency_key' => $this->idempotencyKey($user, $rawKey),
+                ],
+            );
+        }, 3);
+    }
+
+    public function hasGameEntry(Game $game, User $user): bool
+    {
+        return Transaction::query()
+            ->where('user_id', $user->id)
+            ->where('game_id', $game->id)
+            ->where('type', TransactionType::GameEntry)
+            ->exists();
+    }
+
+    public function hasTournamentEntry(Tournament $tournament, User $user): bool
+    {
+        return Transaction::query()
+            ->where('user_id', $user->id)
+            ->where('tournament_id', $tournament->id)
+            ->where('type', TransactionType::TournamentEntry)
+            ->exists();
     }
 
     /**

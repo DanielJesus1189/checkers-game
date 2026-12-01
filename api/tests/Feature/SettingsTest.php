@@ -12,11 +12,17 @@ it('exposes public currency settings', function () {
         ->assertJsonPath('data.currency.symbol', 'DC')
         ->assertJsonPath('data.exchange_rate', 10)
         ->assertJsonPath('data.fee_percent', 10)
+        ->assertJsonPath('data.rank_initial', 1000)
+        ->assertJsonPath('data.rank_k', 32)
+        ->assertJsonPath('data.ranked_entry_fee', 5)
         ->assertJsonStructure([
             'data' => [
                 'currency' => ['name', 'symbol'],
                 'exchange_rate',
                 'fee_percent',
+                'rank_initial',
+                'rank_k',
+                'ranked_entry_fee',
             ],
         ]);
 });

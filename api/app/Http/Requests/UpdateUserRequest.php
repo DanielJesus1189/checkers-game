@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Models\User;
 use App\UserRole;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -11,10 +10,7 @@ class UpdateUserRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        $user = $this->route('user');
-
-        return $user instanceof User
-            && ($this->user()?->can('update', $user) ?? false);
+        return true;
     }
 
     public function rules(): array
@@ -29,7 +25,7 @@ class UpdateUserRequest extends FormRequest
                 'max:50',
                 Rule::unique('users', 'nickname')->ignore($user),
             ],
-            'avatar' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'photo_url' => ['sometimes', 'nullable', 'string', 'max:255'],
         ];
 
         if ($this->user()?->role === UserRole::Admin) {

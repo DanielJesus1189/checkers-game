@@ -12,21 +12,21 @@ description: "Frontend Vue 3.5/Vite 8/Pinia 4/Router 5/Tailwind 4/shadcn-vue/vue
 - `src/stores/api.js`, `auth.js`, `socket.js`, `game.js`
 - `src/components/ui/` para componentes shadcn-vue.
 - `src/components/game/` fica reservado ao tabuleiro real nas fases futuras.
-- `src/main.js`: cria axios base, Socket.IO e injeta `socket` e `apiBaseURL`.
+- `src/main.js`: cria `appSettings`, axios base, Socket.IO e injeta `socket` e `appSettings`.
 - `vite.config.js`: alias `@`.
 - vue-sonner para sucesso/erro; não substituir by alert().
 
 ## Autenticação
 
-- Guardar token e utilizador em `localStorage`.
-- Restaurar sessão em `App.vue`/auth store no reload.
+- Guardar o token em `sessionStorage` sob `token`; não cachear o utilizador em localStorage.
+- Restaurar sessão com `_firstRoute`, `reloadLocalToken()` e `loadCurrentUser()`.
 - POST `/api/login` gera o token; GET `/api/users/me` devolve o utilizador.
 - POST `/api/logout` revoga o token atual.
 - A API usa `Authorization: Bearer <token>`.
 
 ## Socket.IO
 
-- URL: `VITE_WS_URL`.
+- URLs: `VITE_WS_BASE_URL`, `VITE_API_BASE_URL`, `VITE_WEB_BASE_URL`.
 - `socket` store mantém `joined`, `connected`, `emitJoin`, `emitLeave`,
   `handleConnection`.
 - Em `connect`, emitir `join` com o Sanctum token; nunca enviar o utilizador.

@@ -15,10 +15,10 @@ return new class extends Migration
             // Public nickname used in the lobby and leaderboard
             $table->string('nickname')->nullable()->unique()->after('name');
 
-            // ROLE - Player or administrator
-            // player - Regular user
-            // admin - Can manage users, settings and tournaments
-            $table->enum('role', ['player', 'admin'])->default('player')->after('email');
+            // ROLE - U (player) or A (administrator)
+            // U - Regular user
+            // A - Can manage users, settings and tournaments
+            $table->enum('role', ['A', 'U'])->default('U')->after('email');
 
             // Blocked users cannot authenticate nor connect to the game server
             $table->boolean('blocked')->default(false)->after('role');
