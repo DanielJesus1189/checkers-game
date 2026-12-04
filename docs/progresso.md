@@ -107,7 +107,7 @@ criação ranked `201`, finish `200`, retry de finish `200`, cancel depois de
 - [x] Fase 01 — API: autenticação e utilizadores
 - [x] Fase 02 — API: carteira e pagamentos
 - [x] Fase 03 — API: jogos e histórico
-- [~] Fase 04 — API: torneios (parcial: base implementada; faltam testes de torneios, seeder dedicado e actualização completa dos docs)
+- [x] Fase 04 — API: torneios (listagem, inscrição, bracket, prémios, cancelamento, seeders e testes concluídos)
 - [~] Fase 05 — API: administração (implementação core feita: admin users/settings/logs/stats/ledger básicos; faltam testes Phase 5 completos, seeders finais e atualização completa de docs/contrato/modelo/decisões)
 - [ ] Fase 06 — Frontend: base, autenticação e carteira
 - [ ] Fase 07 — Frontend: histórico, ranking e torneios

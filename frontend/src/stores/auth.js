@@ -1,10 +1,11 @@
-import { computed, inject, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { useAPIStore } from './api'
+import { useSocketStore } from './socket'
 
 export const useAuthStore = defineStore('auth', () => {
   const apiStore = useAPIStore()
-  const socket = inject('socket')
+  const socketStore = useSocketStore()
   const currentUser = ref(undefined)
   const isLoggedIn = computed(() => currentUser.value !== undefined)
   const currentUserID = computed(() => currentUser.value?.id)
@@ -26,14 +27,12 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       const response = await apiStore.getAuthUser()
       currentUser.value = response.data.data ?? response.data
-      socket.auth = { token: apiStore.token }
-      if (socket.connected) {
-        socket.emit('join', { token: apiStore.token })
-      }
+      socketStore.emitJoin(apiStore.token)
       return true
     } catch {
       currentUser.value = undefined
       apiStore.resetAuthenticationHeader()
+      socketStore.emitLeave()
       return false
     }
   }
@@ -45,6 +44,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   const logout = async () => {
+    socketStore.emitLeave()
     await apiStore.postLogout()
     currentUser.value = undefined
   }

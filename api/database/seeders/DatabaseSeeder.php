@@ -103,6 +103,7 @@ class DatabaseSeeder extends Seeder
             SettingsSeeder::class,
             WalletSeeder::class,
             GameSeeder::class,
+            TournamentSeeder::class,
         ]);
     }
 }

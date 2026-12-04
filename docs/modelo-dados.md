@@ -111,12 +111,16 @@ erDiagram
         integer max_players
         json prize_scheme
         integer pool
+        datetime starts_at
+        bigint created_by FK
+        bigint winner_id FK
     }
 
     TOURNAMENT_PLAYERS {
         bigint tournament_id FK
         bigint user_id FK
         integer seed
+        integer eliminated_round
     }
 
     TOURNAMENT_MATCHES {
@@ -124,7 +128,12 @@ erDiagram
         bigint tournament_id FK
         integer round
         integer position
-        bigint game_id FK
+        bigint player1_id FK
+        bigint player2_id FK
+        bigint winner_id FK
+        bigint next_match_id FK
+        string next_match_slot
+        integer rematch_count
         string status
     }
 ```
