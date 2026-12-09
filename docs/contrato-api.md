@@ -1,6 +1,6 @@
 # Contrato da API REST
 
-Versão: Fase 3, adaptada ao Lab 05. Prefixo: `/api`. Respostas em JSON.
+Versão: Fases 3–4, adaptada ao Lab 05. Prefixo: `/api`. Respostas em JSON.
 
 Autenticação: `Authorization: Bearer <Sanctum token>`. Tokens expiram ao fim de
 7 dias por omissão (`SANCTUM_EXPIRATION`, em minutos). Endpoints internos
@@ -406,3 +406,34 @@ Safeguards: admin não se pode bloquear/eliminar/demover a si próprio; último 
 ## Fases futuras
 
 Motor de regras e jogo em tempo real (Fases 9–14) ficam fora deste ponto. O bracket de torneio já tem hook no fecho de jogos `T`.
+
+## Torneios (Fase 4)
+
+- `GET /api/tournaments` — público; lista paginada com filtros opcionais `status`.
+- `GET /api/tournaments/{id}` — público; detalhe, participantes e bracket.
+- `GET /api/users/me/tournaments` — autenticado; torneios em que o utilizador está inscrito.
+- `POST /api/tournaments/{id}/join` — autenticado; inscreve ou é idempotente, cobrando a entrada uma vez.
+- `DELETE /api/tournaments/{id}/join` — autenticado; retira inscrição aberta e reembolsa a entrada uma vez.
+
+Rotas administrativas protegidas por Sanctum, conta não bloqueada e role `A`:
+
+- `POST /api/admin/tournaments`
+- `PUT /api/admin/tournaments/{id}`
+- `POST /api/admin/tournaments/{id}/start`
+- `POST /api/admin/tournaments/{id}/cancel`
+
+A criação exige `name`, `entry_fee`, `max_players` (`4`, `8` ou `16`) e
+`prize_scheme`, além de permitir `starts_at`. O esquema deve somar `100 %`.
+Só pode iniciar um torneio completamente preenchido; no início, jogadores são
+semeados por rank e gerado um bracket com eliminação simples. Cancelamento antes
+do início reembolsa todas as entradas.
+
+Rotas internas protegidas por `X-Service-Token`:
+
+- `GET /api/internal/tournaments/{id}/next-matches`
+- `POST /api/internal/tournaments/{id}/matches/{match}/game`
+- `POST /api/internal/tournaments/{id}/matches/{match}/walkover`
+
+O fim de um jogo `T` avança o bracket na mesma transação do resultado. Jogos de
+torneio não cobram entrada nem atribuem prémio de jogo; prémios usam
+`tournament_prize` e cancelamentos/refusões usam `tournament_refund`.

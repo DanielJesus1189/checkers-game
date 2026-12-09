@@ -26,10 +26,8 @@ import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useAuthStore } from '@/stores/auth'
-import { useSocketStore } from '@/stores/socket'
 
 const authStore = useAuthStore()
-const socketStore = useSocketStore()
 const router = useRouter()
 
 const formData = ref({
@@ -49,8 +47,6 @@ const handleSubmit = async () => {
     },
   })
 
-  const token = sessionStorage.getItem('token')
-  socketStore.emitJoin(token)
   await router.push({ name: 'home' })
 }
 </script>

@@ -8,15 +8,19 @@ export const useSocketStore = defineStore('socket', () => {
   const connected = ref(socket.connected)
 
   const emitJoin = (token) => {
-    if (joined.value || !socket.connected) return
+    if (joined.value || !socket.connected || !token) return
     socket.auth = { token }
     socket.emit('join', { token })
   }
 
   const emitLeave = () => {
-    if (!joined.value) return
+    if (!joined.value) {
+      socket.auth = {}
+      return
+    }
     socket.emit('leave')
     joined.value = false
+    socket.auth = {}
   }
 
   const handleConnect = () => {
@@ -31,11 +35,27 @@ export const useSocketStore = defineStore('socket', () => {
   const handleJoinConfirmed = () => {
     joined.value = true
   }
-  const handleAuthError = () => {
+  const handleAuthError = (error) => {
     joined.value = false
+    if (error?.code === 'missing_token') {
+      socket.auth = {}
+    }
   }
-  const handleSocketAuthError = (error) => toast.error(error?.message || 'Socket authentication failed')
-  const handleGameError = (error) => toast.error(error?.message || 'Game error')
+  const handleSocketAuthError = (error) => {
+    if (error?.code === 'blocked') {
+      toast.error(error?.message || 'This account is blocked.')
+      return
+    }
+    if (error?.code === 'invalid_token' || error?.code === 'missing_token') {
+      return
+    }
+    if (error?.message) {
+      toast.error(error.message)
+    }
+  }
+  const handleGameError = (error) => {
+    toast.error(error?.message || 'Game error')
+  }
 
   const handleConnection = () => {
     socket.off('connect', handleConnect)
