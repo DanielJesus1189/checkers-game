@@ -14,8 +14,8 @@ return [
     */
 
     'currency' => [
-        'name' => env('CHECKERS_CURRENCY_NAME', 'Dama Coins'),
-        'symbol' => env('CHECKERS_CURRENCY_SYMBOL', 'DC'),
+        'name' => env('CHECKERS_CURRENCY_NAME', 'Coins'),
+        'symbol' => env('CHECKERS_CURRENCY_SYMBOL', 'Coins'),
         'exchange_rate' => (int) env('CHECKERS_EXCHANGE_RATE', 10),
     ],
 

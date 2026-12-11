@@ -24,7 +24,7 @@ it('rejects blocked users on wallet endpoints', function () {
 
     $this->getJson('/api/wallet')
         ->assertForbidden()
-        ->assertJsonPath('message', 'This account is blocked.')
+        ->assertJsonPath('message', 'Esta conta está bloqueada.')
         ->assertJsonStructure(['message', 'errors']);
 });
 
@@ -36,7 +36,7 @@ it('shows the authenticated wallet with public currency settings', function () {
     $this->getJson('/api/wallet')
         ->assertOk()
         ->assertJsonPath('data.balance', 1234)
-        ->assertJsonPath('data.currency.symbol', 'DC')
+        ->assertJsonPath('data.currency.symbol', 'Coins')
         ->assertJsonPath('data.exchange_rate', 10)
         ->assertJsonPath('data.fee_percent', 10)
         ->assertJsonStructure([

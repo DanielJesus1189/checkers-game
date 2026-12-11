@@ -38,10 +38,10 @@ Referências inválidas (conta inexistente): MBWAY começa por `90`; PAYPAL emai
 Fundos insuficientes (débitos acima do limite falham): MBWAY 5 €, PAYPAL 10 €, IBAN 50 €, MB 20 €, VISA 30 €.
 
 ## Comissão (decisão implementada na Fase 2)
-A plataforma retém **10 % fixos** em depósitos e levantamentos. Com `exchange_rate = 10` DC/€:
+A plataforma retém **10 % fixos** em depósitos e levantamentos. Com `exchange_rate = 10` Coins/€:
 
-- Depósito de `value €`: bruto = `value × exchange_rate`; crédito = `floor(bruto × 90 / 100)`; comissão = `bruto − crédito`. Exemplo: `10 €` → `90 DC` creditados e `10 DC` de comissão.
-- Levantamento de `value €`: bruto = `value × exchange_rate`; débito = `ceil(bruto × 100 / 90)`; comissão = `débito − bruto`. Exemplos: `9 €` → `100 DC` debitados (`10 DC` comissão); `1 €` → `12 DC` (`2 DC` comissão).
+- Depósito de `value €`: bruto = `value × exchange_rate`; crédito = `floor(bruto × 90 / 100)`; comissão = `bruto − crédito`. Exemplo: `10 €` → `90 Coins` creditados e `10 Coins` de comissão.
+- Levantamento de `value €`: bruto = `value × exchange_rate`; débito = `ceil(bruto × 100 / 90)`; comissão = `débito − bruto`. Exemplos: `9 €` → `100 Coins` debitados (`10 Coins` comissão); `1 €` → `12 Coins` (`2 Coins` comissão).
 - O gateway recebe sempre `{type, reference, value}` com o `value` em euros indicado pelo jogador; a comissão é aplicada apenas na carteira e no livro-razão.
 
 ## Implementação / boas práticas

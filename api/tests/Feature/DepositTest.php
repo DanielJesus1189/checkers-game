@@ -119,7 +119,7 @@ it('rejects invalid payment details without calling the gateway', function (arra
     'value must be an integer' => [['value' => 3.5], 'value'],
 ]);
 
-it('returns 422 with gateway messages and does not credit the wallet', function () {
+it('returns 422 with a generic message and does not credit the wallet when gateway error is unknown', function () {
     Http::preventStrayRequests();
     Http::fake([
         'https://dad-payments-api.vercel.app/api/payments' => Http::response([
@@ -138,7 +138,7 @@ it('returns 422 with gateway messages and does not credit the wallet', function 
         'value' => 10,
     ])
         ->assertUnprocessable()
-        ->assertJsonPath('errors.reference.0', 'Conta inexistente.');
+        ->assertJsonPath('message', 'Ocorreu um erro no pagamento. Tente novamente.');
 
     $this->assertDatabaseHas('transactions', [
         'user_id' => $user->id,
@@ -166,7 +166,7 @@ it('returns 503 and marks the deposit failed when the gateway returns 500', func
         'value' => 10,
     ])
         ->assertServiceUnavailable()
-        ->assertJsonPath('message', 'The payment gateway is unavailable; deposit transaction 1 was not credited.');
+        ->assertJsonPath('message', 'O serviço de pagamentos está indisponível; a transação de depósito 1 não foi creditada.');
 
     $this->assertDatabaseHas('transactions', [
         'user_id' => $user->id,
@@ -193,7 +193,7 @@ it('returns 503 and keeps the deposit pending when the gateway times out', funct
         'value' => 10,
     ])
         ->assertServiceUnavailable()
-        ->assertJsonPath('message', 'The gateway response is unknown; deposit transaction 1 remains pending and was not credited.');
+        ->assertJsonPath('message', 'A resposta do gateway é desconhecida; a transação de depósito 1 permanece pendente e não foi creditada.');
 
     $this->assertDatabaseHas('transactions', [
         'user_id' => $user->id,

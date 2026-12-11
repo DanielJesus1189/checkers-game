@@ -8,16 +8,16 @@ Os valores por defeito vêm de `.agents/skills/checkers-phase-workflow/reference
 
 | ID | Decisão | Valor | Justificação |
 |---|---|---|---|
-| D-01 | Nome e símbolo da moeda | **Dama Coins** (`DC`), guardada como inteiro sem decimais | Valores inteiros eliminam erros de vírgula flutuante em saldos e prémios. |
-| D-02 | Taxa de câmbio | **1 € = 10 DC** (`exchange_rate`) | Câmbio simples (10×) e permite a entrada ranked de 5 DC, que corresponde a 0,50 €. |
+| D-01 | Nome e símbolo da moeda | **Coins** (`Coins`), guardada como inteiro sem decimais | Valores inteiros eliminam erros de vírgula flutuante em saldos e prémios. |
+| D-02 | Taxa de câmbio | **1 € = 10 Coins** (`exchange_rate`) | Câmbio simples (10×) e permite a entrada ranked de 5 Coins, que corresponde a 0,50 €. |
 | D-03 | Comissão da plataforma | **10 %** (`fee_percent`), fixa pelo enunciado | É um requisito do enunciado, aplicado nos dois sentidos. |
 
 ## Depósitos e levantamentos
 
 | ID | Decisão | Valor | Justificação |
 |---|---|---|---|
-| D-04 | Depósito | Jogador indica `value` em € (inteiro 1–99), tipo e referência; crédito = `value × exchange_rate × (1 − 0,10)` DC; comissão registada = `value × exchange_rate × 0,10` DC | A comissão é retida no momento do depósito e fica visível no livro-razão. |
-| D-05 | Levantamento | Jogador indica `value` em € (inteiro 1–99) a receber; débito = `ceil(value × exchange_rate / 0,9)` DC; comissão = débito − `value × exchange_rate` | O arredondamento para cima garante os 10 % exatos sem criar frações de DC nem saldo negativo. |
+| D-04 | Depósito | Jogador indica `value` em € (inteiro 1–99), tipo e referência; crédito = `value × exchange_rate × (1 − 0,10)` Coins; comissão registada = `value × exchange_rate × 0,10` Coins | A comissão é retida no momento do depósito e fica visível no livro-razão. |
+| D-05 | Levantamento | Jogador indica `value` em € (inteiro 1–99) a receber; débito = `ceil(value × exchange_rate / 0,9)` Coins; comissão = débito − `value × exchange_rate` | O arredondamento para cima garante os 10 % exatos sem criar frações de Coins nem saldo negativo. |
 | D-06 | Ordem no levantamento | Validar saldo → debitar dentro de `DB::transaction` → chamar o gateway → reverter o débito se o gateway falhar | O saldo fica bloqueado antes da chamada externa; a reversão mantém a carteira consistente. |
 | D-07 | Limites por método de pagamento | Validados localmente antes da chamada ao gateway, segundo o Anexo A | Evita pedidos inválidos e dá mensagens de erro imediatas ao jogador. |
 
@@ -33,8 +33,8 @@ Os valores por defeito vêm de `.agents/skills/checkers-phase-workflow/reference
 
 | ID | Decisão | Valor | Justificação |
 |---|---|---|---|
-| D-11 | Taxa de entrada | **5 DC** por jogador (`ranked_entry_fee`), debitada ao iniciar o jogo | Valor baixo para testar o circuito financeiro sem esvaziar carteiras de demonstração. |
-| D-12 | Prémio | Vencedor recebe **2 × entrada (10 DC)**; empate devolve a entrada a cada jogador; cancelamento antes do início reembolsa tudo | O prémio é exatamente o total arrecadado; a plataforma não cobra comissão extra além dos 10 % de depósito/levantamento. |
+| D-11 | Taxa de entrada | **5 Coins** por jogador (`ranked_entry_fee`), debitada ao iniciar o jogo | Valor baixo para testar o circuito financeiro sem esvaziar carteiras de demonstração. |
+| D-12 | Prémio | Vencedor recebe **2 × entrada (10 Coins)**; empate devolve a entrada a cada jogador; cancelamento antes do início reembolsa tudo | O prémio é exatamente o total arrecadado; a plataforma não cobra comissão extra além dos 10 % de depósito/levantamento. |
 | D-13 | Matchmaking | Primeiro jogador compatível na fila com diferença de rank ≤ 200, alargando com o tempo de espera | Equilíbrio entre espera curta no início e qualidade do emparelhamento. |
 | D-14 | Publicidade | Todos os jogos ranked são públicos e podem ser espetados | Requisito do enunciado. |
 
@@ -42,7 +42,7 @@ Os valores por defeito vêm de `.agents/skills/checkers-phase-workflow/reference
 
 | ID | Decisão | Valor | Justificação |
 |---|---|---|---|
-| D-15 | Formato | Eliminação simples, **8 jogadores por omissão** (`max_players` configurável a 4, 8 ou 16), entrada **10 DC** por torneio | Bracket simples, fácil de visualizar e de testar em tempo real. |
+| D-15 | Formato | Eliminação simples, **8 jogadores por omissão** (`max_players` configurável a 4, 8 ou 16), entrada **10 Coins** por torneio | Bracket simples, fácil de visualizar e de testar em tempo real. |
 | D-16 | Prémios (8 jogadores) | Sobre o `pool`: vencedores dos quartos **5 % cada**, vencedores das meias **10 % cada**, campeão **60 %** | Soma 100 % (4×5 + 2×10 + 60) e premeia quem chega mais longe. |
 | D-17 | Prémios (4 jogadores) | Meias-finais **15 % cada**, campeão **70 %** | Soma 100 %; com apenas 4 jogadores o 1.º prémio tem de ser mais concentrado. |
 | D-18 | Prémios (16 jogadores) | 1.ª ronda **2,5 % × 8**, quartos **2,5 % × 4**, meias **5 % × 2**, campeão **60 %** | Soma 100 % (20 + 10 + 10 + 60); colmatar a lacuna dos valores por defeito, que só definia o esquema de 8. |
@@ -82,8 +82,8 @@ Os valores por defeito vêm de `.agents/skills/checkers-phase-workflow/reference
 
 | Chave | Variável de ambiente | Valor por omissão |
 |---|---|---|
-| `currency_name` | `CHECKERS_CURRENCY_NAME` | Dama Coins |
-| `currency_symbol` | `CHECKERS_CURRENCY_SYMBOL` | DC |
+| `currency_name` | `CHECKERS_CURRENCY_NAME` | Coins |
+| `currency_symbol` | `CHECKERS_CURRENCY_SYMBOL` | Coins |
 | `exchange_rate` | `CHECKERS_EXCHANGE_RATE` | 10 |
 | `fee_percent` | `CHECKERS_FEE_PERCENT` | 10 |
 | `rank_initial` | `CHECKERS_RANK_INITIAL` | 1000 |
@@ -103,8 +103,8 @@ Os valores por defeito vêm de `.agents/skills/checkers-phase-workflow/reference
 | ID | Decisão | Valor | Justificação |
 |---|---|---|---|
 | D-35 | Fonte de verdade das configurações | Tabela `settings` em runtime; `config/checkers.php` como fallback; cache de 5 min invalidada por `put()` | Permite alterar câmbio/comissão sem deploy sem perder valores por omissão. |
-| D-36 | Arredondamento do depósito | `crédito = floor(valor_bruto × (100 − comissão%) / 100)`; comissão = bruto − crédito | Inteiros DC sem fracções; auditoria reconcilia crédito + comissão com o valor bruto. |
-| D-37 | Arredondamento do levantamento | `débito = ceil(valor_bruto × 100 / (100 − comissão%))`; comissão = débito − bruto | Garante a comissão exacta sem criar saldo negativo; `9 €` debita `100 DC`, `1 €` debita `12 DC`. |
+| D-36 | Arredondamento do depósito | `crédito = floor(valor_bruto × (100 − comissão%) / 100)`; comissão = bruto − crédito | Inteiros Coins sem fracções; auditoria reconcilia crédito + comissão com o valor bruto. |
+| D-37 | Arredondamento do levantamento | `débito = ceil(valor_bruto × 100 / (100 − comissão%))`; comissão = débito − bruto | Garante a comissão exacta sem criar saldo negativo; `9 €` debita `100 Coins`, `1 €` debita `12 Coins`. |
 | D-38 | Ordem e reversão no levantamento | Verificar saldo e debitar em `DB::transaction` antes do gateway; falha conhecida cria transação `reversal` com comissão `0` | O saldo fica reservado durante a chamada externa e a reversão é auditável. |
 | D-39 | Idempotência | Chave opcional guardada por utilizador como `{user_id}:{chave}`; repetir devolve a transação original e não repete o gateway | Evita duplos créditos/débitos em retries; chaves não são partilhadas entre jogadores. |
 | D-40 | Resultado do gateway | `201` conclui; `422` → `errors` + transação falhada/reversão; outros códigos → `503`; timeout → `503` com transação `pending` | O cliente recebe erros úteis; uma resposta ambígua nunca é reenviada automaticamente. |
@@ -144,5 +144,14 @@ só acontece com `201`.
 | D-55 | Definicao de "ativo" em stats | Utilizador ativo na janela = jogou jogo terminado/interrompido na janela ou teve transacao na janela (aproximacao) | Metricas operacionais para dashboard admin. |
 | D-56 | Foto de perfil | `photo_url` guarda apenas o basename no disco public em `photos/` e é servido em `/storage/photos/` pela API | Mantem URLs simples, eliminacao segura de ficheiros anteriores e compatibilidade Lab 06. |
 | D-57 | Codigos de papel | `A` (admin) e `U` (utilizador) | Alinha o enum de utilizador com os enums letter-coded do projecto e o Lab 06. |
-| D-58 | Token no frontend | O token Sanctum fica em `sessionStorage` sob `token` | Permite testar duas contas em tabs separadas do mesmo navegador sem cache global em localStorage. |
+| D-58 | Token no frontend | O token Sanctum fica em `localStorage` sob `token` | Mantém a sessão após reload e permite restaurar o utilizador antes da primeira navegação. |
 | D-59 | Autorizacao de utilizadores | Controller actions usam `#[Authorize]`; `/api/admin/*` continua protegido por `role:admin` | Combina a sintaxe Lab 06 com a protecao administrativa existente do projecto. |
+
+## Decises de idioma e moeda (2026)
+
+| ID | Deciso | Valor | Justificao |
+|---|---|---|---|
+| D-60 | Idioma da aplicao | **Portugus (Portugal, pt-PT)** em toda a UI, mensagens de erro/validao da API e WebSocket, dados semeados e documentao de utilizador | Consistncia para o pblico-alvo e entrega acadmica em PT; termos normalizados em docs/glossario.md. |
+| D-61 | Locale tcnico | APP_LOCALE=pt_PT, APP_FALLBACK_LOCALE=pt_PT, APP_FAKER_LOCALE=pt_PT; ficheiros lang/pt_PT/* e lang/pt_PT.json | Mensagens de framework (validao, auth, paginao, erros JSON) em pt-PT; Carbon/Faker validados no ambiente de desenvolvimento. |
+| D-62 | Nome da moeda virtual | **Coins** (singular **1 Coin**), smbolo/nome de apresentao Coins; sem abreviatura "DC" | Remove a ambiguidade com "dama" (pea promovida) e simplifica a leitura; valores continuam inteiros. |
+| D-63 | Formatos de apresentao | Datas/nmeros com Intl pt-PT (dd/mm/aaaa, 24 h); euros como 9,00 ; montantes como 90 Coins | Formatao consistente com pt-PT sem dependncias extra; timestamps guardados em UTC. |

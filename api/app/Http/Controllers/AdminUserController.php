@@ -119,12 +119,12 @@ class AdminUserController extends Controller
     {
         $admin = $request->user();
         if ($admin->id === $user->id) {
-            throw ValidationException::withMessages(['user' => ['You cannot block yourself.']]);
+            throw ValidationException::withMessages(['user' => ['Não se pode bloquear a si próprio.']]);
         }
         if ($user->role === UserRole::Admin) {
             $activeAdmins = User::query()->where('role', UserRole::Admin)->where('blocked', false)->whereNull('deleted_at')->count();
             if ($activeAdmins <= 1) {
-                throw ValidationException::withMessages(['user' => ['Cannot block the last active admin.']]);
+                throw ValidationException::withMessages(['user' => ['Não é possível bloquear o último administrador ativo.']]);
             }
         }
         $user->blocked = true;
@@ -155,13 +155,13 @@ class AdminUserController extends Controller
     {
         $admin = $request->user();
         if ($admin->id === $user->id) {
-            throw ValidationException::withMessages(['user' => ['You cannot change your own role.']]);
+            throw ValidationException::withMessages(['user' => ['Não pode alterar o seu próprio papel.']]);
         }
         $newRole = $request->string('role')->toString();
         if ($user->role === UserRole::Admin && $newRole === 'U') {
             $activeAdmins = User::query()->where('role', UserRole::Admin)->where('blocked', false)->whereNull('deleted_at')->count();
             if ($activeAdmins <= 1) {
-                throw ValidationException::withMessages(['user' => ['Cannot demote the last active admin.']]);
+                throw ValidationException::withMessages(['user' => ['Não é possível despromover o último administrador ativo.']]);
             }
         }
         $oldRole = $user->role?->value ?? (string) $user->role;
@@ -188,23 +188,23 @@ class AdminUserController extends Controller
     {
         $admin = $request->user();
         if ($admin->id === $user->id) {
-            throw ValidationException::withMessages(['user' => ['You cannot delete yourself.']]);
+            throw ValidationException::withMessages(['user' => ['Não se pode eliminar a si próprio.']]);
         }
         if ($user->role === UserRole::Admin) {
             $activeAdmins = User::query()->where('role', UserRole::Admin)->where('blocked', false)->whereNull('deleted_at')->count();
             if ($activeAdmins <= 1) {
-                throw ValidationException::withMessages(['user' => ['Cannot delete the last active admin.']]);
+                throw ValidationException::withMessages(['user' => ['Não é possível eliminar o último administrador ativo.']]);
             }
         }
         $hasGameInProgress = $user->gamesQuery()->whereIn('status', ['PE', 'PL'])->exists();
         if ($hasGameInProgress) {
-            throw ValidationException::withMessages(['user' => ['User has a game in progress; block instead of deleting.']]);
+            throw ValidationException::withMessages(['user' => ['O utilizador tem um jogo em curso; bloqueie-o em vez de o eliminar.']]);
         }
         $hasActiveTournament = TournamentPlayer::query()->where('user_id', $user->id)
             ->whereHas('tournament', fn ($q) => $q->whereNotIn('status', [TournamentStatus::Finished->value, TournamentStatus::Cancelled->value]))
             ->exists();
         if ($hasActiveTournament) {
-            throw ValidationException::withMessages(['user' => ['User has an active tournament registration; block instead of deleting.']]);
+            throw ValidationException::withMessages(['user' => ['O utilizador tem uma inscrição ativa num torneio; bloqueie-o em vez de o eliminar.']]);
         }
         $user->delete();
         $user->tokens()->delete();

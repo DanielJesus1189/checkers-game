@@ -82,10 +82,10 @@ class StoreGameRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'uuid.uuid' => 'The game identifier must be a valid UUID.',
-            'type.in' => 'Game type must be C (Casual), R (Ranked), B (Bot) or T (Tournament).',
-            'status.in' => 'Game status must be PE (Pending), PL (Playing), E (Ended) or I (Interrupted).',
-            'player2_id.different' => 'Player 2 must be different from Player 1.',
+            'uuid.uuid' => 'O identificador do jogo tem de ser um UUID válido.',
+            'type.in' => 'O tipo de jogo tem de ser C (Casual), R (Competitivo), B (Bot) ou T (Torneio).',
+            'status.in' => 'O estado do jogo tem de ser PE (Pendente), PL (A decorrer), E (Terminado) ou I (Interrompido).',
+            'player2_id.different' => 'O jogador 2 tem de ser diferente do jogador 1.',
         ];
     }
 }

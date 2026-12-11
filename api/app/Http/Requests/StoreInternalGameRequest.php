@@ -54,15 +54,15 @@ final class StoreInternalGameRequest extends FormRequest
                 $messages = [];
 
                 if ($player1Id === null) {
-                    $messages['player1_id'] = 'This game type requires player 1.';
+                    $messages['player1_id'] = 'Este tipo de jogo requer o jogador 1.';
                 }
 
                 if ($player2Id === null) {
-                    $messages['player2_id'] = 'This game type requires player 2.';
+                    $messages['player2_id'] = 'Este tipo de jogo requer o jogador 2.';
                 }
 
                 if ($player1Id !== null && $player2Id !== null && (int) $player1Id === (int) $player2Id) {
-                    $messages['player2_id'] = 'The same player cannot play both sides.';
+                    $messages['player2_id'] = 'O mesmo jogador não pode jogar dos dois lados.';
                 }
 
                 if ($messages !== []) {
@@ -73,13 +73,13 @@ final class StoreInternalGameRequest extends FormRequest
             if ($type === GameType::Casual || $type === GameType::Bot) {
                 if ($player1Id === null && $player2Id === null) {
                     throw ValidationException::withMessages([
-                        'player1_id' => 'At least one registered player is required for history.',
+                        'player1_id' => 'É necessário pelo menos um jogador registado para o histórico.',
                     ]);
                 }
 
                 if ($player1Id !== null && $player2Id !== null && (int) $player1Id === (int) $player2Id) {
                     throw ValidationException::withMessages([
-                        'player2_id' => 'The same player cannot play both sides.',
+                        'player2_id' => 'O mesmo jogador não pode jogar dos dois lados.',
                     ]);
                 }
             }

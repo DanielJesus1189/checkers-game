@@ -37,3 +37,5 @@ O jogo da memória foi removido.
   WebSocket; não criar pacote partilhado nem abstracção para várias regrasets.
 - Não editar ficheiros Boost geridos.
 - Nunca fixar valores configuráveis no código; usar settings/env.
+- Todo o texto novo visível ao utilizador é em **pt-PT**; usar `docs/glossario.md`.
+  Não usar nomes de moeda hard-coded nem "Coins"; ler o símbolo/nome das definições.

@@ -1,7 +1,7 @@
 const notImplemented = (socket, event) => {
     socket.emit('game-error', {
         code: 'not_implemented',
-        message: `${event} arrives in Phase 10.`,
+        message: `${event} estará disponível na Fase 10.`,
     })
 }
 

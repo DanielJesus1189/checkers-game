@@ -11,7 +11,7 @@ class GatewayValidationException extends RuntimeException
      */
     public function __construct(
         public readonly array $errors,
-        string $message = 'The payment details were rejected.',
+        string $message = 'Os dados de pagamento foram rejeitados.',
     ) {
         parent::__construct($message);
     }

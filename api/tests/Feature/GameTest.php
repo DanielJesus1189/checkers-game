@@ -81,7 +81,7 @@ it('locks the lab-era game writes for authenticated players', function (string $
 
     $this->json($method, str_replace('{game}', (string) $game->id, $uri), $data)
         ->assertForbidden()
-        ->assertJsonPath('message', 'Games can only be written by the game server.');
+        ->assertJsonPath('message', 'Os jogos só podem ser escritos pelo servidor de jogo.');
 
     expect(Game::query()->count())->toBe(1);
 })->with([

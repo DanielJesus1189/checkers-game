@@ -26,7 +26,7 @@ it('returns 403 when a player uses the admin user routes', function () {
 
     $this->getJson('/api/admin/users')
         ->assertForbidden()
-        ->assertJsonPath('message', 'You do not have permission to access this resource.')
+        ->assertJsonPath('message', 'Não tem permissão para aceder a este recurso.')
         ->assertJsonStructure(['message', 'errors']);
 });
 

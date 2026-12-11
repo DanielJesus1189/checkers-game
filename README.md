@@ -12,7 +12,7 @@ websockets/ -> valida os Sanctum tokens contra api/
 api/ -> SQLite, Sanctum, regras económicas e dados persistentes
 ```
 
-- Laravel 13, PHP >= 8.3, SQLite, Sanctum, Pest 5, Pint and Laravel Boost.
+- Laravel 13, PHP >= 8.3, SQLite, Sanctum, Pest 5, Pint e Laravel Boost.
 - Vue 3.5, Vite 8, Pinia 4, Vue Router 5, Tailwind 4, shadcn-vue, vue-sonner.
 - Node.js >= 22.18, Socket.IO 4.8, ES modules.
 - O servidor WebSocket é a autoridade do jogo.
@@ -52,12 +52,12 @@ php artisan key:generate
 New-Item -ItemType File database/database.sqlite -Force
 php artisan migrate:fresh --seed
 php artisan storage:link
-php artisan serve --host=127.0.0.1 --port=8000
+composer run dev
 ```
 
 Contas de demonstração (todas usam a password `password`):
 
-- Test User: `test@example.com`
+- Utilizador de teste: `test@example.com`
 - Admin: `admin@example.com`
 - Jogadores: `ana.silva@example.com`, `bruno.costa@example.com`,
   `carla.sousa@example.com`, `diogo.martins@example.com`,

@@ -34,7 +34,7 @@ final class PaymentGatewayService
                     'value' => $value,
                 ]);
         } catch (ConnectionException) {
-            return GatewayResult::ambiguous('The gateway did not respond; the transaction stays pending.');
+            return GatewayResult::ambiguous('O gateway não respondeu; a transação permanece pendente.');
         }
 
         if ($response->status() === 201) {
@@ -47,13 +47,13 @@ final class PaymentGatewayService
 
             return GatewayResult::invalid(
                 $this->normalizeErrors($payload),
-                $this->failureMessage($payload, 'The payment details were rejected.'),
+                $this->failureMessage($payload, 'Os dados de pagamento foram rejeitados.'),
             );
         }
 
         return GatewayResult::unavailable(
             $response->status(),
-            sprintf('The payment gateway returned HTTP %d.', $response->status()),
+            'O serviço de pagamentos está indisponível.',
         );
     }
 
@@ -71,15 +71,15 @@ final class PaymentGatewayService
             $messages = is_array($messages) ? $messages : [$messages];
 
             $errors[(string) $field] = array_values(array_map(
-                static fn (mixed $message): string => is_scalar($message) || $message instanceof \Stringable
-                    ? (string) $message
-                    : 'Invalid value.',
+                fn (mixed $message): string => $this->translateGatewayMessage(
+                    is_scalar($message) || $message instanceof \Stringable ? (string) $message : '',
+                ),
                 $messages,
             ));
         }
 
         if ($errors === []) {
-            $message = $this->failureMessage($payload, 'The payment gateway rejected the request.');
+            $message = $this->failureMessage($payload, 'O serviço de pagamentos rejeitou o pedido.');
             $errors['payment'] = [$message];
         }
 
@@ -89,9 +89,24 @@ final class PaymentGatewayService
     private function failureMessage(mixed $payload, string $fallback): string
     {
         if (is_array($payload) && is_string($payload['message'] ?? null) && $payload['message'] !== '') {
-            return $payload['message'];
+            return $this->translateGatewayMessage($payload['message']);
         }
 
         return $fallback;
+    }
+
+    private function translateGatewayMessage(string $message): string
+    {
+        $normalized = mb_strtolower(trim($message));
+
+        return match (true) {
+            $normalized === '' => 'Os dados de pagamento foram rejeitados.',
+            str_contains($normalized, 'invalid reference') => 'A referência indicada é inválida.',
+            str_contains($normalized, 'insufficient funds') => 'Fundos insuficientes.',
+            str_contains($normalized, 'invalid value') => 'O valor indicado é inválido.',
+            str_contains($normalized, 'service unavailable') => 'O serviço de pagamentos está indisponível.',
+            str_contains($normalized, 'not found') => 'O serviço de pagamentos está indisponível.',
+            default => 'Ocorreu um erro no pagamento. Tente novamente.',
+        };
     }
 }

@@ -24,17 +24,17 @@ final readonly class GatewayResult
     /**
      * @param  array<string, list<string>>  $errors
      */
-    public static function invalid(array $errors, string $message = 'The payment details were rejected.'): self
+    public static function invalid(array $errors, string $message = 'Os dados de pagamento foram rejeitados.'): self
     {
         return new self(GatewayOutcome::Invalid, 422, $errors, $message);
     }
 
-    public static function unavailable(int $status, string $message = 'The payment gateway is unavailable.'): self
+    public static function unavailable(int $status, string $message = 'O serviço de pagamentos está indisponível.'): self
     {
         return new self(GatewayOutcome::Unavailable, $status, [], $message);
     }
 
-    public static function ambiguous(string $message = 'The gateway response is unknown; the transaction stays pending.'): self
+    public static function ambiguous(string $message = 'A resposta do gateway é desconhecida; a transação permanece pendente.'): self
     {
         return new self(GatewayOutcome::Ambiguous, null, [], $message);
     }

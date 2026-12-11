@@ -86,7 +86,7 @@ obrigatória e validada sempre que existe uma nova password.
 ```json
 {
   "data": {
-    "currency": { "name": "Dama Coins", "symbol": "DC" },
+    "currency": { "name": "Coins", "symbol": "Coins" },
     "exchange_rate": 10,
     "fee_percent": 10
   }
@@ -118,14 +118,14 @@ Limites: 10 depósitos e 5 levantamentos por minuto, por utilizador.
 {
   "data": {
     "balance": 190,
-    "currency": { "name": "Dama Coins", "symbol": "DC" },
+    "currency": { "name": "Coins", "symbol": "Coins" },
     "exchange_rate": 10,
     "fee_percent": 10
   }
 }
 ```
 
-O campo `balance` é um inteiro em DC. A carteira é criada com saldo `0` no registo,
+O campo `balance` é um inteiro em Coins. A carteira é criada com saldo `0` no registo,
 na criação administrativa de utilizador ou no primeiro acesso à carteira.
 
 ### Histórico
@@ -158,7 +158,7 @@ Cada item usa `TransactionResource`:
 ```
 
 `amount` é positivo para depósitos/reversões e negativo para levantamentos;
-`fee` é a comissão em DC. A resposta inclui `links` e `meta` da paginação Laravel.
+`fee` é a comissão em Coins. A resposta inclui `links` e `meta` da paginação Laravel.
 
 ### Depósito e levantamento
 
@@ -200,14 +200,14 @@ Sucesso (`201`):
 
 Depósito: valor bruto = `value × exchange_rate`; crédito =
 `floor(valor_bruto × (100 − fee_percent) / 100)`; comissão = bruto − crédito.
-Com os valores por omissão, `10 €` creditam `90 DC` e registam `10 DC` de
+Com os valores por omissão, `10 €` creditam `90 Coins` e registam `10 Coins` de
 comissão. A transação fica `pending` até o gateway responder `201`; só então o
 crédito entra no saldo.
 
 Levantamento: valor bruto = `value × exchange_rate`; débito =
 `ceil(valor_bruto × 100 / (100 − fee_percent))`; comissão = débito − bruto.
-Com os valores por omissão, `9 €` debitam `100 DC` (comissão `10 DC`) e `1 €`
-debita `12 DC` (comissão `2 DC`). O saldo é verificado e debitado
+Com os valores por omissão, `9 €` debitam `100 Coins` (comissão `10 Coins`) e `1 €`
+debita `12 Coins` (comissão `2 Coins`). O saldo é verificado e debitado
 atomicamente antes da chamada ao gateway. Saldo insuficiente devolve `422`
 com `errors.balance`.
 
@@ -268,6 +268,12 @@ jogos terminados e públicos. Nenhum destes recursos expõe `email`, `balance`,
 `GET /api/games` e `GET /api/games/{game}` devolvem `GameResource` com
 `player1`, `player2` e `winner` resumidos a `id`, `nickname` e `photo_url`,
 `moves` para replay, `ranks`, `duration_seconds`, `entry_fee` e `prize`.
+`moves` é devolvido como o array JSON guardado no jogo. O formato demonstrado
+pela escrita interna é `{ "from": 1, "to": 5 }`, com casas numeradas de 1 a 32;
+o frontend apresenta os itens por ordem como `from-to`. O exemplo não inclui
+um marcador de captura, pelo que a API não permite distinguir todas as capturas
+para apresentar `x`. O `GameSeeder` actual inclui também `33-29`, fora dessa
+faixa; o frontend mostra os valores recebidos sem os normalizar.
 
 `GET /api/users/me/games` aceita `type` (`C`, `R`, `B`, `T`), `result`
 (`won`, `lost`, `draw`), `from`, `to`, `opponent` (id ou nickname), `page` e
@@ -362,12 +368,12 @@ jogo `E` devolve `409`.
 
 ### Regras económicas e Elo
 
-- Ranked: entrada de `5 DC` por jogador ao começar; vitória paga `2 × 5 = 10 DC`
-  ao vencedor; empate devolve `5 DC` a cada um; cancelamento devolve `5 DC` a
-  cada um. A plataforma fica com `0 DC`.
-- Exemplo de vitória com saldo `100 DC`: jogador A `100 − 5 + 10 = 105 DC`;
-  jogador B `100 − 5 = 95 DC`.
-- Exemplo de empate com saldo `100 DC`: ambos `100 − 5 + 5 = 100 DC`.
+- Ranked: entrada de `5 Coins` por jogador ao começar; vitória paga `2 × 5 = 10 Coins`
+  ao vencedor; empate devolve `5 Coins` a cada um; cancelamento devolve `5 Coins` a
+  cada um. A plataforma fica com `0 Coins`.
+- Exemplo de vitória com saldo `100 Coins`: jogador A `100 − 5 + 10 = 105 Coins`;
+  jogador B `100 − 5 = 95 Coins`.
+- Exemplo de empate com saldo `100 Coins`: ambos `100 − 5 + 5 = 100 Coins`.
 - Elo: `E = 1 / (1 + 10^((Rb − Ra)/400))`,
   `novo = max(0, round(Ra + K × (S − E)))`, com `S = 1/0.5/0`.
   Valores de `rank_initial`, `rank_k` e `ranked_entry_fee` vêm de `settings`.
@@ -437,3 +443,26 @@ Rotas internas protegidas por `X-Service-Token`:
 O fim de um jogo `T` avança o bracket na mesma transação do resultado. Jogos de
 torneio não cobram entrada nem atribuem prémio de jogo; prémios usam
 `tournament_prize` e cancelamentos/refusões usam `tournament_refund`.
+
+### Limitações observadas pelo frontend
+
+- `GET /api/players/{user}` não devolve `created_at`; a data de adesão pública
+  não está disponível. O perfil próprio pode obter essa data de `/api/users/me`.
+- `GET /api/users/me/games` devolve apenas jogos `E` e o filtro `result` aceita
+  apenas `won`, `lost` e `draw`; jogos interrompidos (`I`) não aparecem no
+  histórico nem podem ser filtrados por este endpoint.
+- `TournamentDetailResource` expõe `game_uuid` nos matches, mas não o `game_id`.
+  A rota de detalhe `/api/games/{game}` usa a chave primária do jogo, pelo que o
+  cliente não consegue criar um link de detalhe fiável a partir desse UUID.
+- `GET /api/users/me/tournaments` usa `TournamentResource`, que não inclui a
+  fase alcançada nem o prémio ganho. O cliente deriva esses valores do detalhe,
+  dos jogadores e do bracket quando esses dados existem.
+- O cálculo de prémios do bracket interpreta as percentagens não-finais como
+  pagamento por match e paga ao vencedor da final o saldo restante do pool.
+  Isto pode divergir da percentagem `champion` configurada; por exemplo, no
+  esquema semeado para 4 jogadores cada vencedor de semifinal recebe 30% e o
+  campeão recebe o restante 40%, apesar de `champion` estar configurado como
+  70%. O frontend mostra o esquema configurado, não altera os pagamentos.
+- A inscrição atribui o seed como `players_count + 1`; depois de uma saída, esse
+  valor pode repetir um seed ainda ocupado. O frontend apresenta os seeds
+  devolvidos pela API sem os corrigir.

@@ -16,7 +16,7 @@ final class PlayerController extends Controller
     {
         if ($user->blocked || $user->trashed() || $user->role !== UserRole::Player) {
             throw new HttpResponseException(response()->json([
-                'message' => 'Player not found.',
+                'message' => 'Jogador não encontrado.',
                 'errors' => (object) [],
             ], 404));
         }

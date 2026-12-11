@@ -18,14 +18,14 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         User::factory()->admin()->create([
-            'name' => 'Checkers Admin',
+            'name' => 'Administrador Checkers',
             'nickname' => 'admin',
             'email' => 'admin@example.com',
             'rank' => 1200,
         ]);
 
         User::factory()->create([
-            'name' => 'Test User',
+            'name' => 'Utilizador de teste',
             'nickname' => 'test',
             'email' => 'test@example.com',
             'rank' => 1000,
@@ -40,10 +40,10 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Filipe Almeida', 'nickname' => 'filipe-almeida', 'email' => 'filipe.almeida@example.com', 'rank' => 890],
             ['name' => 'Gabriela Pinto', 'nickname' => 'gabriela-pinto', 'email' => 'gabriela.pinto@example.com', 'rank' => 1420],
             ['name' => 'Hugo Rodrigues', 'nickname' => 'hugo-rodrigues', 'email' => 'hugo.rodrigues@example.com', 'rank' => 1000],
-            ['name' => 'Ines Carvalho', 'nickname' => 'ines-carvalho', 'email' => 'ines.carvalho@example.com', 'rank' => 1285],
-            ['name' => 'Joao Ribeiro', 'nickname' => 'joao-ribeiro', 'email' => 'joao.ribeiro@example.com', 'rank' => 1100],
-            ['name' => 'Katia Lopes', 'nickname' => 'katia-lopes', 'email' => 'katia.lopes@example.com', 'rank' => 950],
-            ['name' => 'Luis Gomes', 'nickname' => 'luis-gomes', 'email' => 'luis.gomes@example.com', 'rank' => 1375],
+            ['name' => 'Inês Carvalho', 'nickname' => 'ines-carvalho', 'email' => 'ines.carvalho@example.com', 'rank' => 1285],
+            ['name' => 'João Ribeiro', 'nickname' => 'joao-ribeiro', 'email' => 'joao.ribeiro@example.com', 'rank' => 1100],
+            ['name' => 'Kátia Lopes', 'nickname' => 'katia-lopes', 'email' => 'katia.lopes@example.com', 'rank' => 950],
+            ['name' => 'Luís Gomes', 'nickname' => 'luis-gomes', 'email' => 'luis.gomes@example.com', 'rank' => 1375],
             ['name' => 'Maria Teixeira', 'nickname' => 'maria-teixeira', 'email' => 'maria.teixeira@example.com', 'rank' => 1010],
             ['name' => 'Nuno Moreira', 'nickname' => 'nuno-moreira', 'email' => 'nuno.moreira@example.com', 'rank' => 1190],
             ['name' => 'Olga Fernandes', 'nickname' => 'olga-fernandes', 'email' => 'olga.fernandes@example.com', 'rank' => 860],
@@ -59,21 +59,21 @@ class DatabaseSeeder extends Seeder
 
         $admin = User::query()->where('email', 'admin@example.com')->first();
         $blocked = User::factory()->blocked()->create([
-            'name' => 'Blocked Player',
+            'name' => 'Jogador bloqueado',
             'nickname' => 'blocked-player',
             'email' => 'blocked@example.com',
             'rank' => 1000,
-            'blocked_reason' => 'Seeded: policy violation (demo)',
+            'blocked_reason' => 'Demonstração: violação das regras de utilização',
             'blocked_by' => $admin?->id,
             'blocked_at' => now(),
         ]);
 
         $deletedUser = User::factory()->create([
-            'name' => 'Deleted Player',
+            'name' => 'Jogador eliminado',
             'nickname' => 'deleted-player',
             'email' => 'deleted@example.com',
             'rank' => 1000,
-            'admin_note' => 'Seeded note: removed for testing',
+            'admin_note' => 'Registo de demonstração removido para testes',
         ]);
         $deletedUser->delete();
 

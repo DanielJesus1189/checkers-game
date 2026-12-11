@@ -90,12 +90,42 @@ criação ranked `201`, finish `200`, retry de finish `200`, cancel depois de
 
 ### Alinhamento com o Lab 06
 
-- [x] Migracao Laravel: `photo_url`, codigos de role `A`/`U`, `gamesQuery()` e policy attribute no modelo.
-- [x] Controllers de utilizadores separados entre perfil e administracao; autorizacao com `#[Authorize]`.
+- [x] Migração Laravel: `photo_url`, códigos de role `A`/`U`, `gamesQuery()` e policy attribute no modelo.
+- [x] Controllers de utilizadores separados entre perfil e administração; autorização com `#[Authorize]`.
 - [x] Upload de foto, armazenamento em disco public, rotas `users/me`, `files/userphoto` e `users/{user}/photo-url`.
 - [x] Frontend com `appSettings`, sessionStorage, perfil, photo_url e menus Lab 06.
 - [x] WebSocket com dotenv, `API_BASE_URL`, axios em `api/auth.js` e join com ack opcional.
-- [x] Contratos, modelo de dados e referencias de skills actualizados.
+- [x] Contratos, modelo de dados e referências de skills atualizados.
+
+## Fase 06 — Frontend: base, autenticação e carteira
+
+- [x] Axios numa única instância, interceptores e helpers de erros 422
+- [x] Stores de autenticação, settings e carteira
+- [x] Rotas, guards, títulos e redirecionamento pós-login
+- [x] Layout responsivo, navbar, saldo e menu mobile
+- [x] Login, registo, perfil, password e páginas 403/404
+- [x] Wallet com previews, validação, confirmação e idempotência
+- [x] Histórico paginado com filtros, tabela/cards, estados de loading/empty/error
+- [x] Checklist manual em `docs/qa-frontend.md`
+- [x] Lint e build do frontend passam
+
+## Fase 07 — Frontend: histórico, leaderboard e torneios
+
+- [x] API store com métodos para histórico, jogos, leaderboard, perfis e torneios
+- [x] Stores de jogos, leaderboard e torneios com estados de carregamento/erro e limpeza de estado de utilizador no logout
+- [x] Rotas lazy-load públicas e protegidas, guardas existentes preservadas e navbar responsiva actualizada
+- [x] Histórico com filtros na URL, paginação, estatísticas do perfil e layout de tabela/cards
+- [x] Detalhe de jogo com jogadores, ranks, resultado, movimentos e placeholder de replay
+- [x] Leaderboard paginado com realce do utilizador, posição própria e top 3
+- [x] Perfil público sem email/saldo e link de edição para o próprio utilizador
+- [x] Lista/detalhe de torneios, inscrição/saída confirmadas, saldo actualizado, bracket e página “My tournaments”
+- [x] Home com top 5, até 3 torneios abertos e últimos 3 jogos do utilizador
+- [x] Componentes comuns, formatters e composable de sincronização URL criados e reutilizados
+- [x] QA manual da Fase 7 documentado em `docs/qa-frontend.md`
+- [~] Smoke browser parcial: home e lista/detalhe de torneios carregam dados; falta validar fluxos autenticados e restantes páginas
+- [~] API não fornece data pública de adesão, marcação de captura, estado interrompido no histórico nem ID numérico de jogo no bracket; limitações registadas em `docs/contrato-api.md`
+- [~] Dados/API também podem expor movimento fora da faixa (seed `33-29`), prémios divergentes do esquema e seeds repetidos após saída/reinscrição; o frontend mostra os dados da API sem os alterar
+- [ ] Verificar manualmente todos os fluxos de saldo, estados de torneio/bracket e viewports conforme a checklist de QA
 
 ## Fases seguintes
 
@@ -109,8 +139,8 @@ criação ranked `201`, finish `200`, retry de finish `200`, cancel depois de
 - [x] Fase 03 — API: jogos e histórico
 - [x] Fase 04 — API: torneios (listagem, inscrição, bracket, prémios, cancelamento, seeders e testes concluídos)
 - [~] Fase 05 — API: administração (implementação core feita: admin users/settings/logs/stats/ledger básicos; faltam testes Phase 5 completos, seeders finais e atualização completa de docs/contrato/modelo/decisões)
-- [ ] Fase 06 — Frontend: base, autenticação e carteira
-- [ ] Fase 07 — Frontend: histórico, ranking e torneios
+- [x] Fase 06 — Frontend: base, autenticação e carteira
+- [~] Fase 07 — Frontend: histórico, ranking e torneios (implementação feita; limitações da API e QA manual pendentes)
 - [ ] Fase 08 — Frontend: painel de administração
 - [ ] Fase 09 — Regras hardcoded das Damas portuguesas
 - [ ] Fase 10 — WebSockets: jogo casual
@@ -119,3 +149,14 @@ criação ranked `201`, finish `200`, retry de finish `200`, cancel depois de
 - [ ] Fase 13 — Jogo contra bot
 - [ ] Fase 14 — Torneios em tempo real
 - [ ] Fase 15 — Fecho: dados, deploy, relatório e apresentação
+
+## Localização global pt-PT / Coins
+
+- [x] Glossário pt-PT criado em `docs/glossario.md`; regras de idioma e moeda alinhadas nas instruções e skills.
+- [x] API configurada com locale `pt_PT`, ficheiros de tradução, mensagens de validação/erro e moeda `Coins`.
+- [x] Migrações atualizam a moeda e os dados de demonstração existentes sem recriar a base de dados.
+- [x] Seeders e fábricas usam nomes e conteúdo de demonstração em pt-PT.
+- [x] Frontend e WebSocket apresentam texto visível em pt-PT; identificadores e contratos técnicos permanecem inalterados.
+- [x] README documenta o arranque com `composer run dev` e `npm run dev` nos outros serviços.
+- [x] Testes da API (171), lint e testes do WebSocket; ESLint sem correção automática, Oxlint e build do frontend.
+- [~] QA no browser: home e torneios públicos verificados; falta percorrer autenticação, carteira, histórico, ranking, fluxos de torneio e layouts móveis.

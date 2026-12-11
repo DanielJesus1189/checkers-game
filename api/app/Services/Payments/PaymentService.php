@@ -63,7 +63,7 @@ final class PaymentService
             return $this->wallets->completePendingCredit($transaction);
         }
 
-        $reason = $result->failureReason ?? 'The payment gateway rejected the deposit.';
+        $reason = $result->failureReason ?? 'O serviço de pagamentos rejeitou o depósito.';
 
         if ($result->outcome === GatewayOutcome::Invalid) {
             $this->wallets->markFailed($transaction, $reason);
@@ -75,7 +75,7 @@ final class PaymentService
             $this->wallets->markFailed($transaction, $reason);
 
             throw new PaymentUnavailableException(sprintf(
-                'The payment gateway is unavailable; deposit transaction %d was not credited.',
+                'O serviço de pagamentos está indisponível; a transação de depósito %d não foi creditada.',
                 $transaction->id,
             ));
         }
@@ -83,7 +83,7 @@ final class PaymentService
         $this->wallets->markPendingWithReason($transaction, $reason);
 
         throw new PaymentUnavailableException(sprintf(
-            'The gateway response is unknown; deposit transaction %d remains pending and was not credited.',
+            'A resposta do gateway é desconhecida; a transação de depósito %d permanece pendente e não foi creditada.',
             $transaction->id,
         ));
     }
@@ -132,7 +132,7 @@ final class PaymentService
             return $this->wallets->completePending($transaction);
         }
 
-        $reason = $result->failureReason ?? 'The payment gateway rejected the withdrawal.';
+        $reason = $result->failureReason ?? 'O serviço de pagamentos rejeitou o levantamento.';
 
         if ($result->outcome === GatewayOutcome::Invalid) {
             $this->wallets->reverseDebit($transaction, $reason);
@@ -144,7 +144,7 @@ final class PaymentService
             $this->wallets->reverseDebit($transaction, $reason);
 
             throw new PaymentUnavailableException(sprintf(
-                'The payment gateway is unavailable; withdrawal transaction %d was reversed.',
+                'O serviço de pagamentos está indisponível; a transação de levantamento %d foi revertida.',
                 $transaction->id,
             ));
         }
@@ -152,7 +152,7 @@ final class PaymentService
         $this->wallets->markPendingWithReason($transaction, $reason);
 
         throw new PaymentUnavailableException(sprintf(
-            'The gateway response is unknown; withdrawal transaction %d remains pending and the debit was not reversed.',
+            'A resposta do gateway é desconhecida; a transação de levantamento %d permanece pendente e o débito não foi revertido.',
             $transaction->id,
         ));
     }
@@ -167,7 +167,7 @@ final class PaymentService
         $credit = intdiv($gross * (100 - $feePercent), 100);
 
         if ($credit < 1) {
-            throw new InvalidArgumentException('The configured fee leaves no credit for this deposit.');
+            throw new InvalidArgumentException('A comissão configurada não permite creditar este depósito.');
         }
 
         return [$credit, $gross - $credit];
@@ -198,7 +198,7 @@ final class PaymentService
 
         if ($transaction !== null && $transaction->type !== $expectedType) {
             throw ValidationException::withMessages([
-                'idempotency_key' => ['This key was already used for a different operation.'],
+                'idempotency_key' => ['Esta chave já foi usada numa operação diferente.'],
             ]);
         }
 
@@ -230,7 +230,7 @@ final class PaymentService
 
         if ($transaction->type !== $expectedType) {
             throw ValidationException::withMessages([
-                'idempotency_key' => ['This key was already used for a different operation.'],
+                'idempotency_key' => ['Esta chave já foi usada numa operação diferente.'],
             ]);
         }
 

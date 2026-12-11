@@ -83,7 +83,7 @@ final class WalletService
         array $metadata = [],
     ): Transaction {
         if ($amount <= 0) {
-            throw new InvalidArgumentException('A credit amount must be positive.');
+            throw new InvalidArgumentException('O montante a creditar tem de ser positivo.');
         }
 
         return DB::transaction(function () use ($user, $amount, $type, $metadata): Transaction {
@@ -113,7 +113,7 @@ final class WalletService
         ?string $idempotencyKey = null,
     ): Transaction {
         if ($amount <= 0) {
-            throw new InvalidArgumentException('A debit amount must be positive.');
+            throw new InvalidArgumentException('O montante a debitar tem de ser positivo.');
         }
 
         return DB::transaction(function () use ($user, $amount, $metadata, $idempotencyKey): Transaction {
@@ -125,7 +125,7 @@ final class WalletService
                 ->increment('balance', -$amount);
 
             if ($affected !== 1) {
-                throw new InsufficientBalanceException('The wallet does not have enough balance.');
+                throw new InsufficientBalanceException('A carteira não tem saldo suficiente.');
             }
 
             $balanceAfter = (int) DB::table('wallets')
@@ -150,7 +150,7 @@ final class WalletService
     public function completePendingCredit(Transaction $transaction): Transaction
     {
         if ($transaction->amount <= 0) {
-            throw new InvalidArgumentException('A credited transaction must have a positive amount.');
+            throw new InvalidArgumentException('A transação a creditar tem de ter um montante positivo.');
         }
 
         return DB::transaction(function () use ($transaction): Transaction {
@@ -200,7 +200,7 @@ final class WalletService
     public function reverseDebit(Transaction $original, string $reason): Transaction
     {
         if ($original->amount >= 0) {
-            throw new InvalidArgumentException('Only a debit can be reversed.');
+            throw new InvalidArgumentException('Só é possível reverter um débito.');
         }
 
         return DB::transaction(function () use ($original, $reason): Transaction {
@@ -269,7 +269,7 @@ final class WalletService
     public function debitForGame(User $user, int $amount, Game $game): Transaction
     {
         if ($amount <= 0) {
-            throw new InvalidArgumentException('A game entry amount must be positive.');
+            throw new InvalidArgumentException('O valor de entrada do jogo tem de ser positivo.');
         }
 
         $rawKey = sprintf('game-entry:%s', $game->uuid);
@@ -313,7 +313,7 @@ final class WalletService
     public function debitForTournament(User $user, int $amount, Tournament $tournament): Transaction
     {
         if ($amount <= 0) {
-            throw new InvalidArgumentException('A tournament entry amount must be positive.');
+            throw new InvalidArgumentException('O valor de entrada do torneio tem de ser positivo.');
         }
 
         $rawKey = sprintf('tournament-entry:%d', $tournament->id);
@@ -362,11 +362,11 @@ final class WalletService
         string $purpose,
     ): Transaction {
         if ($amount <= 0) {
-            throw new InvalidArgumentException('A game credit amount must be positive.');
+            throw new InvalidArgumentException('O montante a creditar por um jogo tem de ser positivo.');
         }
 
         if (! in_array($type, [TransactionType::GamePrize, TransactionType::GameRefund], true)) {
-            throw new InvalidArgumentException('Only prizes and refunds can be credited for a game.');
+            throw new InvalidArgumentException('Só é possível creditar prémios e reembolsos de um jogo.');
         }
 
         $rawKey = sprintf('%s:%s', $purpose, $game->uuid);
@@ -403,11 +403,11 @@ final class WalletService
         string $purpose,
     ): Transaction {
         if ($amount <= 0) {
-            throw new InvalidArgumentException('A tournament credit amount must be positive.');
+            throw new InvalidArgumentException('O montante a creditar por um torneio tem de ser positivo.');
         }
 
         if (! in_array($type, [TransactionType::TournamentRefund, TransactionType::TournamentPrize], true)) {
-            throw new InvalidArgumentException('Only refunds and prizes can be credited for a tournament.');
+            throw new InvalidArgumentException('Só é possível creditar reembolsos e prémios de um torneio.');
         }
 
         $rawKey = sprintf('%s:%d', $purpose, $tournament->id);

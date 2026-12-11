@@ -1,0 +1,10 @@
+{
+    "Unauthenticated.": "Não autenticado.",
+    "Too Many Attempts.": "Demasiadas tentativas.",
+    "Server Error": "Erro do servidor",
+    "Service Unavailable": "Serviço indisponível",
+    "Not Found": "Não encontrado.",
+    "Forbidden": "Proibido.",
+    "This action is unauthorized.": "Esta ação não é autorizada.",
+    "The given data was invalid.": "Os dados fornecidos são inválidos."
+}

@@ -22,7 +22,7 @@ class EnsureUserIsNotBlocked
         if ($user instanceof User && $user->blocked) {
             $user->tokens()->delete();
 
-            throw new AuthorizationException('This account is blocked.');
+            throw new AuthorizationException('Esta conta está bloqueada.');
         }
 
         return $next($request);

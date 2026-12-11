@@ -38,7 +38,7 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return response()->json([
-                'message' => 'Unauthenticated.',
+                'message' => __('Unauthenticated.'),
                 'errors' => (object) [],
             ], 401);
         });
@@ -48,8 +48,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
+            $message = $exception->getMessage();
+
             return response()->json([
-                'message' => $exception->getMessage() ?: 'Forbidden.',
+                'message' => $message !== '' ? $message : __('Forbidden'),
                 'errors' => (object) [],
             ], 403);
         });
@@ -66,20 +68,38 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $exceptions->render(function (HttpExceptionInterface $exception, Request $request): ?JsonResponse {
-            if (
-                ! $request->is('api/*')
-                || ! in_array($exception->getStatusCode(), [401, 403, 429], true)
-            ) {
+            if (! $request->is('api/*')) {
                 return null;
             }
 
+            $status = $exception->getStatusCode();
+
+            if (! in_array($status, [401, 403, 404, 405, 419, 429, 500, 503], true)) {
+                return null;
+            }
+
+            $defaults = [
+                401 => __('Unauthenticated.'),
+                403 => __('Forbidden'),
+                404 => __('Not Found'),
+                405 => 'Método não permitido.',
+                419 => 'A página expirou.',
+                429 => __('Too Many Attempts.'),
+                500 => __('Server Error'),
+                503 => __('Service Unavailable'),
+            ];
+
+            $message = $exception->getMessage();
+            if ($message !== '') {
+                $translated = __($message);
+                $message = is_string($translated) ? $translated : $message;
+            } else {
+                $message = $defaults[$status] ?? __('Server Error');
+            }
+
             return response()->json([
-                'message' => $exception->getMessage() ?: match ($exception->getStatusCode()) {
-                    401 => 'Unauthenticated.',
-                    403 => 'Forbidden.',
-                    default => 'Too many requests.',
-                },
+                'message' => $message,
                 'errors' => (object) [],
-            ], $exception->getStatusCode(), $exception->getHeaders());
+            ], $status, $exception->getHeaders());
         });
     })->create();

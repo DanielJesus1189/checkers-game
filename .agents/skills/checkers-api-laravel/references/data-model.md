@@ -28,7 +28,7 @@ model. A Fase 3 acrescentou índices em `player1_id`, `player2_id` e
 
 ## wallets
 
-`user_id` único com cascata; `balance` inteiro em DC com
+`user_id` único com cascata; `balance` inteiro em Coins com
 `CHECK (balance >= 0)` criado explicitamente no SQLite. Só `WalletService`
 altera saldos e sempre escreve a transação com `balance_after`.
 

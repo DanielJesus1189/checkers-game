@@ -6,20 +6,20 @@ Os nomes de pasta na implementação são `api/`, `websockets/` e `frontend/`
 Tudo isto vive na tabela `settings` (editável por admin), exceto onde indicado.
 
 ## Moeda e câmbio
-- Nome: **Dama Coins**, símbolo `DC`. Valores guardados como **inteiros** (sem decimais).
-- Câmbio: **1 € = 10 DC** (`exchange_rate`).
+- Nome: **Coins**, símbolo `Coins`. Valores guardados como **inteiros** (sem decimais).
+- Câmbio: **1 € = 10 Coins** (`exchange_rate`).
 - Comissão da plataforma: **10 %** (`fee_percent` = 10), fixa por enunciado.
 
 ## Depósito
 - Jogador escolhe `value` em € (inteiro 1-99), tipo e referência de pagamento.
 - Chamada ao gateway com `value` = valor em €.
-- Crédito: `value × exchange_rate × (1 − 0,10)` DC. Ex.: 10 € → 90 DC.
-- Comissão registada em DC: `value × exchange_rate × 0,10` (10 € → 10 DC).
+- Crédito: `value × exchange_rate × (1 − 0,10)` Coins. Ex.: 10 € → 90 Coins.
+- Comissão registada em Coins: `value × exchange_rate × 0,10` (10 € → 10 Coins).
 
 ## Levantamento
 - Jogador escolhe `value` em € (inteiro 1-99) a **receber** no gateway.
-- Débito da carteira: `ceil(value × exchange_rate / 0,9)` DC. Ex.: 9 € → 100 DC.
-- Comissão registada: débito − `value × exchange_rate` (9 € → 10 DC).
+- Débito da carteira: `ceil(value × exchange_rate / 0,9)` Coins. Ex.: 9 € → 100 Coins.
+- Comissão registada: débito − `value × exchange_rate` (9 € → 10 Coins).
 - Só permitido com saldo suficiente. Reverter o débito se o gateway falhar.
 
 ## Rank
@@ -28,12 +28,12 @@ Tudo isto vive na tabela `settings` (editável por admin), exceto onde indicado.
 - Atualizado só em **ranked** e **jogos de torneio**, dentro da transação de fecho do jogo.
 
 ## Jogos ranked
-- Entrada: **5 DC** por jogador (`ranked_entry_fee`), debitada ao iniciar.
-- Vitória: vencedor recebe **2 × entrada** (10 DC). Empate: cada um recebe a entrada de volta. Cancelado antes de começar: reembolso total.
+- Entrada: **5 Coins** por jogador (`ranked_entry_fee`), debitada ao iniciar.
+- Vitória: vencedor recebe **2 × entrada** (10 Coins). Empate: cada um recebe a entrada de volta. Cancelado antes de começar: reembolso total.
 - Matchmaking: emparelha o primeiro jogador compatível da fila com diferença de rank ≤ 200 que alarga com o tempo de espera.
 
 ## Torneios
-- Eliminação simples, **8 jogadores** (4, 8 ou 16 configurável), entrada **10 DC** (definida por torneio).
+- Eliminação simples, **8 jogadores** (4, 8 ou 16 configurável), entrada **10 Coins** (definida por torneio).
 - Prémios sobre o total arrecadado (`pool`): vencedores dos quartos de final **5 %** cada, vencedores das meias-finais **10 %** cada, campeão **60 %**. (Para 4 jogadores: meias 15 % cada, campeão 70 %; configurável como JSON por torneio.)
 - Cancelado antes de começar: reembolso total das entradas.
 - Jogo de torneio: público, conta para o rank, sem empates (em empate joga-se desempate rápido ou vence quem tiver melhor rank, definir na implementação e registar).

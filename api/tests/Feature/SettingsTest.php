@@ -8,8 +8,8 @@ uses(RefreshDatabase::class);
 it('exposes public currency settings', function () {
     $this->getJson('/api/settings/public')
         ->assertOk()
-        ->assertJsonPath('data.currency.name', 'Dama Coins')
-        ->assertJsonPath('data.currency.symbol', 'DC')
+        ->assertJsonPath('data.currency.name', 'Coins')
+        ->assertJsonPath('data.currency.symbol', 'Coins')
         ->assertJsonPath('data.exchange_rate', 10)
         ->assertJsonPath('data.fee_percent', 10)
         ->assertJsonPath('data.rank_initial', 1000)

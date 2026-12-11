@@ -89,7 +89,7 @@ erDiagram
         bigint user_id FK
         string type "deposit | withdrawal | reversal | game_entry | game_prize | game_refund"
         string status "pending | completed | failed"
-        integer amount "signed DC"
+        integer amount "signed Coins"
         integer balance_after
         integer fee
         integer euro_value
@@ -160,7 +160,7 @@ O Lab 05 mantém `player1_id`, `player2_id`, `winner_id`, `began_at`,
 - `end_reason`: captured, blocked, resigned, timeout, abandoned,
   draw_agreed, draw_repetition, draw_20_moves ou draw_12_move_rule.
 - `moves`: histórico serializado em JSON.
-- `entry_fee/prize`: valores em DC inteiros.
+- `entry_fee/prize`: valores em Coins inteiros.
 - ranks before/after: snapshots para Elo.
 - `is_public`: jogos ranked/tournament são públicos; `C` e `B` podem ser privados.
 - `bot_level`: dificuldade do bot em jogos `B` (nullable).
@@ -185,7 +185,7 @@ sempre a transação correspondente com `balance_after`.
 Criada pela migration `2026_11_25_232804_create_transactions_table.php`.
 `type`: `deposit`, `withdrawal`, `reversal`, `game_entry`, `game_prize` ou
 `game_refund`. `status`: `pending`, `completed` ou `failed`. `amount` é positivo
-para entradas e negativo para saídas; `fee` é a comissão em DC. `euro_value`,
+para entradas e negativo para saídas; `fee` é a comissão em Coins. `euro_value`,
 `payment_type` e `payment_reference` descrevem operações de pagamento;
 `game_id` liga entradas, prémios e reembolsos ao jogo. `idempotency_key` é única
 e guardada no formato `{user_id}:{chave}`; `failure_reason` explica falhas e

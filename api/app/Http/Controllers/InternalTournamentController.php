@@ -47,7 +47,7 @@ class InternalTournamentController extends Controller
 
         $game = Game::query()->where('uuid', $request->string('game_uuid')->toString())->first();
         if ($game === null) {
-            throw ValidationException::withMessages(['game_uuid' => 'Game not found.']);
+            throw ValidationException::withMessages(['game_uuid' => 'Jogo não encontrado.']);
         }
 
         // Idempotent: if already linked to this match, ok
@@ -56,7 +56,7 @@ class InternalTournamentController extends Controller
         }
 
         if ($match->status !== TournamentMatchStatus::Ready) {
-            throw ValidationException::withMessages(['match' => 'Match is not ready.']);
+            throw ValidationException::withMessages(['match' => 'A partida não está pronta.']);
         }
 
         $match->update([
@@ -80,12 +80,12 @@ class InternalTournamentController extends Controller
         }
 
         if ($match->status === TournamentMatchStatus::Finished) {
-            return response()->json(['data' => ['message' => 'already finished']], 200);
+            return response()->json(['data' => ['message' => 'já terminado']], 200);
         }
 
         $winnerId = (int) $request->input('winner_id');
         if ($winnerId !== (int) $match->player1_id && $winnerId !== (int) $match->player2_id) {
-            throw ValidationException::withMessages(['winner_id' => 'Winner must be one of the match players.']);
+            throw ValidationException::withMessages(['winner_id' => 'O vencedor tem de ser um dos jogadores da partida.']);
         }
 
         // Use bracket service logic: simulate a win by calling finishMatch indirectly

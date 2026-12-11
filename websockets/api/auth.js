@@ -20,12 +20,12 @@ export const fetchCurrentUser = async (token) => {
   } catch (error) {
     const status = error.response?.status
     if (status === 401) {
-      const invalidToken = new Error('Invalid token')
+      const invalidToken = new Error('Token inválido')
       invalidToken.status = 401
       throw invalidToken
     }
     if (status === 403) {
-      const blocked = new Error('User is blocked')
+      const blocked = new Error('Utilizador bloqueado')
       blocked.status = 403
       throw blocked
     }

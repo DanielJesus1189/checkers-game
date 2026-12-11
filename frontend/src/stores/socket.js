@@ -25,7 +25,7 @@ export const useSocketStore = defineStore('socket', () => {
 
   const handleConnect = () => {
     connected.value = true
-    const token = sessionStorage.getItem('token')
+    const token = localStorage.getItem('token')
     if (token) emitJoin(token)
   }
   const handleDisconnect = () => {
@@ -43,7 +43,7 @@ export const useSocketStore = defineStore('socket', () => {
   }
   const handleSocketAuthError = (error) => {
     if (error?.code === 'blocked') {
-      toast.error(error?.message || 'This account is blocked.')
+      toast.error(error?.message || 'Esta conta está bloqueada.')
       return
     }
     if (error?.code === 'invalid_token' || error?.code === 'missing_token') {
@@ -54,7 +54,7 @@ export const useSocketStore = defineStore('socket', () => {
     }
   }
   const handleGameError = (error) => {
-    toast.error(error?.message || 'Game error')
+    toast.error(error?.message || 'Ocorreu um erro no jogo.')
   }
 
   const handleConnection = () => {

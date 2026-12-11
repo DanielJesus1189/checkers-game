@@ -43,5 +43,11 @@ a pasta `base/` é temporária e deve ser removida depois da migração.
   consome o estado e os eventos do servidor, sem pacote de regras partilhado.
 - Actualizar `docs/contrato-api.md` e `docs/contrato-eventos.md` sempre que
   rotas ou eventos mudarem.
+- Idioma da aplicação: **Português (Portugal, pt-PT)**. Texto visível ao
+  utilizador (UI, erros/validações da API e WebSocket, seeds, emails) em pt-PT;
+  usar `docs/glossario.md`. Identificadores técnicos (código, rotas, campos JSON,
+  enums, colunas BD, eventos Socket.IO, códigos de erro, env vars) ficam em inglês.
+- Moeda virtual: **Coins** (singular **1 Coin**). Nunca hard-codar nomes/abreviaturas antigas da moeda;
+  ler o nome/símbolo das definições.
 - Validar via `php artisan test --compact`, Pint, `npm run lint`, `npm run build`
   e os testes mais estreitos aplicáveis.

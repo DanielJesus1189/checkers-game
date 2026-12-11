@@ -29,7 +29,7 @@ class TournamentSeeder extends Seeder
         }
 
         $open = Tournament::query()->firstOrCreate(
-            ['name' => 'Dama Cup Open'],
+            ['name' => 'Taça Aberta de Damas'],
             [
                 'status' => TournamentStatus::Open,
                 'entry_fee' => 10,
@@ -54,7 +54,7 @@ class TournamentSeeder extends Seeder
         $open->update(['pool' => $open->players()->count() * $open->entry_fee]);
 
         $inProgress = Tournament::query()->firstOrCreate(
-            ['name' => 'Masters of Checkers'],
+            ['name' => 'Mestres das Damas'],
             [
                 'status' => TournamentStatus::InProgress,
                 'entry_fee' => 10,
@@ -77,7 +77,7 @@ class TournamentSeeder extends Seeder
         }
 
         Tournament::query()->firstOrCreate(
-            ['name' => 'Autumn Checkers Championship'],
+            ['name' => 'Campeonato de Damas de Outono'],
             [
                 'status' => TournamentStatus::Finished,
                 'entry_fee' => 10,

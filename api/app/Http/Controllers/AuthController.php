@@ -34,7 +34,7 @@ class AuthController extends Controller
     {
         if (! Auth::attempt($request->validated())) {
             throw ValidationException::withMessages([
-                'email' => ['The provided credentials are incorrect.'],
+                'email' => ['As credenciais fornecidas estão incorretas.'],
             ]);
         }
 
@@ -44,14 +44,14 @@ class AuthController extends Controller
             Auth::logout();
 
             throw ValidationException::withMessages([
-                'email' => ['The provided credentials are incorrect.'],
+                'email' => ['As credenciais fornecidas estão incorretas.'],
             ]);
         }
 
         if ($user->blocked) {
             Auth::logout();
 
-            throw new AuthorizationException('This account is blocked.');
+            throw new AuthorizationException('Esta conta está bloqueada.');
         }
 
         $token = $user->createToken('auth_token')->plainTextToken;
@@ -69,7 +69,7 @@ class AuthController extends Controller
         $request->user()->currentAccessToken()?->delete();
 
         return response()->json([
-            'message' => 'Logged out successfully',
+            'message' => 'Sessão terminada com sucesso.',
         ]);
     }
 }

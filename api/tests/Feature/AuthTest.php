@@ -52,7 +52,7 @@ it('returns 403 when a blocked user tries to log in', function () {
         'password' => 'password',
     ])
         ->assertForbidden()
-        ->assertJsonPath('message', 'This account is blocked.')
+        ->assertJsonPath('message', 'Esta conta está bloqueada.')
         ->assertJsonStructure(['message', 'errors']);
 });
 
@@ -132,7 +132,7 @@ it('returns 403 and revokes all tokens when a blocked user uses an issued token'
     $this->withHeader('Authorization', "Bearer {$currentToken}")
         ->getJson('/api/users/me')
         ->assertForbidden()
-        ->assertJsonPath('message', 'This account is blocked.')
+        ->assertJsonPath('message', 'Esta conta está bloqueada.')
         ->assertJsonStructure(['message', 'errors']);
 
     expect($user->tokens()->count())->toBe(0);

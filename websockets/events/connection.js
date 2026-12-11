@@ -8,7 +8,7 @@ export const handleConnectionEvents = (io, socket) => {
         if (!token) {
             socket.emit('auth-error', {
                 code: 'missing_token',
-                message: 'A valid authentication token is required to join.',
+                message: 'É necessário um token de autenticação válido para entrar.',
             })
             return
         }
@@ -19,7 +19,7 @@ export const handleConnectionEvents = (io, socket) => {
             if (user.blocked) {
                 socket.emit('auth-error', {
                     code: 'blocked',
-                    message: 'This account is blocked.',
+                    message: 'Esta conta está bloqueada.',
                 })
                 return
             }

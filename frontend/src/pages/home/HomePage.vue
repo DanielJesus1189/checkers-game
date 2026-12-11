@@ -1,10 +1,180 @@
 <template>
-  <section class="mx-auto max-w-4xl px-4 py-16">
-    <p class="text-sm font-medium uppercase tracking-widest text-amber-600">Fase 0</p>
-    <h1 class="mt-3 text-4xl font-bold">Damas portuguesas online</h1>
-    <p class="mt-4 max-w-2xl text-muted-foreground">
-      Plataforma de Damas portuguesas baseada no Lab 05. Login, socket, API,
-      regras e as ecrãs de jogo serão implementados nas fases seguintes.
-    </p>
+  <section class="space-y-8">
+    <PageHeader
+      title="Damas portuguesas online"
+      description="Consulta a classificação, descobre torneios e acompanha os teus jogos."
+    />
+
+    <div class="grid gap-6 lg:grid-cols-2">
+      <Card>
+        <CardHeader>
+          <div class="flex items-center justify-between gap-3">
+            <CardTitle>Melhores jogadores</CardTitle>
+            <RouterLink :to="{ name: 'leaderboard' }" class="text-sm underline">
+              Ver classificação
+            </RouterLink>
+          </div>
+        </CardHeader>
+        <CardContent class="space-y-3">
+          <p v-if="leaderboard.topError" role="alert" class="text-sm text-destructive">
+            {{ leaderboard.topError }}
+            <Button type="button" variant="link" class="h-auto p-0" @click="loadTop">Tentar novamente</Button>
+          </p>
+          <LoadingSkeleton v-else-if="leaderboard.topLoading" :rows="3" />
+          <EmptyState
+            v-else-if="leaderboard.topEntries.length === 0"
+            title="Ainda sem jogadores"
+            description="A classificação ficará disponível quando existirem jogadores."
+          />
+          <ol v-else class="space-y-3">
+            <li
+              v-for="(player, index) in leaderboard.topEntries.slice(0, 5)"
+              :key="player.id"
+              class="flex items-center gap-3 rounded-md border p-3"
+            >
+              <span class="w-7 text-center font-semibold">{{ player.position ?? index + 1 }}</span>
+              <PlayerLink :player="player" :rank="player.rank" />
+            </li>
+          </ol>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <div class="flex items-center justify-between gap-3">
+            <CardTitle>Torneios abertos</CardTitle>
+            <RouterLink :to="{ name: 'tournaments' }" class="text-sm underline">
+              Ver torneios
+            </RouterLink>
+          </div>
+        </CardHeader>
+        <CardContent class="space-y-3">
+          <p v-if="tournaments.error" role="alert" class="text-sm text-destructive">
+            {{ tournaments.error }}
+            <Button type="button" variant="link" class="h-auto p-0" @click="loadOpenTournaments">
+              Tentar novamente
+            </Button>
+          </p>
+          <LoadingSkeleton v-else-if="tournaments.loading" :rows="3" />
+          <EmptyState
+            v-else-if="openTournaments.length === 0"
+            title="Sem torneios abertos"
+            description="Ainda não há torneios disponíveis para inscrição."
+          />
+          <ul v-else class="space-y-3">
+            <li
+              v-for="tournament in openTournaments"
+              :key="tournament.id"
+              class="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
+            >
+              <div class="min-w-0">
+                <RouterLink
+                  :to="{ name: 'tournament-detail', params: { id: tournament.id } }"
+                  class="font-medium underline"
+                >
+                  {{ tournament.name }}
+                </RouterLink>
+                <p class="text-sm text-muted-foreground">
+                  {{ tournament.players_count ?? 0 }} / {{ tournament.max_players }} jogadores
+                  · <CurrencyAmount :amount="tournament.entry_fee" />
+                </p>
+              </div>
+              <TournamentStatusBadge :status="tournament.status" />
+            </li>
+          </ul>
+        </CardContent>
+      </Card>
+    </div>
+
+    <Card v-if="authStore.isLoggedIn">
+      <CardHeader>
+        <div class="flex items-center justify-between gap-3">
+          <CardTitle>Os teus últimos jogos</CardTitle>
+          <RouterLink :to="{ name: 'history' }" class="text-sm underline">
+            Ver histórico
+          </RouterLink>
+        </div>
+      </CardHeader>
+      <CardContent class="space-y-3">
+        <p v-if="games.historyError" role="alert" class="text-sm text-destructive">
+          {{ games.historyError }}
+          <Button type="button" variant="link" class="h-auto p-0" @click="loadRecentGames">
+            Tentar novamente
+          </Button>
+        </p>
+        <LoadingSkeleton v-else-if="games.historyLoading" :rows="3" />
+        <EmptyState
+          v-else-if="games.history.length === 0"
+          title="Ainda não tens jogos"
+          description="Explora os torneios disponíveis para começares."
+        >
+          <RouterLink :to="{ name: 'tournaments' }" class="mt-3 inline-block underline">
+            Explorar torneios
+          </RouterLink>
+        </EmptyState>
+        <ul v-else class="space-y-3">
+          <li
+            v-for="game in games.history.slice(0, 3)"
+            :key="game.id"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
+          >
+            <div class="space-y-1">
+              <RouterLink :to="{ name: 'game-detail', params: { id: game.id } }" class="font-medium underline">
+                {{ formatDateTime(game.ended_at || game.began_at) }}
+              </RouterLink>
+              <div class="flex flex-wrap items-center gap-2">
+                <PlayerLink
+                  :player="game.opponent"
+                  :fallback="game.type === 'B' ? 'Bot' : 'Convidado'"
+                  compact
+                />
+                <GameTypeBadge :type="game.type" />
+              </div>
+            </div>
+            <ResultBadge :result="game.your_result ?? game.result" />
+          </li>
+        </ul>
+      </CardContent>
+    </Card>
   </section>
 </template>
+
+<script setup>
+import { computed, onMounted } from 'vue'
+import { RouterLink } from 'vue-router'
+
+import CurrencyAmount from '@/components/common/CurrencyAmount.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import GameTypeBadge from '@/components/common/GameTypeBadge.vue'
+import LoadingSkeleton from '@/components/common/LoadingSkeleton.vue'
+import PageHeader from '@/components/common/PageHeader.vue'
+import PlayerLink from '@/components/common/PlayerLink.vue'
+import ResultBadge from '@/components/common/ResultBadge.vue'
+import TournamentStatusBadge from '@/components/common/TournamentStatusBadge.vue'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { formatDateTime } from '@/lib/formatters'
+import { useAuthStore } from '@/stores/auth'
+import { useGamesStore } from '@/stores/games'
+import { useLeaderboardStore } from '@/stores/leaderboard'
+import { useTournamentsStore } from '@/stores/tournaments'
+
+const authStore = useAuthStore()
+const games = useGamesStore()
+const leaderboard = useLeaderboardStore()
+const tournaments = useTournamentsStore()
+const openTournaments = computed(() =>
+  tournaments.items.filter((tournament) => tournament.status === 'open').slice(0, 3),
+)
+
+const loadTop = () => leaderboard.loadTop(5).catch(() => {})
+const loadOpenTournaments = () =>
+  tournaments.loadList({ nextPage: 1, nextStatus: 'open' }).catch(() => {})
+const loadRecentGames = () => games.loadMyGames({ page: 1, per_page: 3 }).catch(() => {})
+
+onMounted(() => {
+  loadTop()
+  loadOpenTournaments()
+  if (authStore.isLoggedIn) loadRecentGames()
+})
+</script>

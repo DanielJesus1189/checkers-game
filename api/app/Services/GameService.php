@@ -50,7 +50,7 @@ final class GameService
 
         foreach ([$player1, $player2] as $player) {
             if ($player?->blocked) {
-                throw new AuthorizationException('A blocked player cannot start a game.');
+                throw new AuthorizationException('Um jogador bloqueado não pode iniciar um jogo.');
             }
         }
 
@@ -104,7 +104,7 @@ final class GameService
         }
 
         if ($game->status !== GameStatus::Playing) {
-            $this->abort(409, 'Only a playing game can be finished.');
+            $this->abort(409, 'Só um jogo em curso pode ser terminado.');
         }
 
         $endReason = GameEndReason::from((string) $data['end_reason']);
@@ -135,7 +135,7 @@ final class GameService
                     return $this->storedResult($fresh);
                 }
 
-                $this->abort(409, 'Only a playing game can be finished.');
+                $this->abort(409, 'Só um jogo em curso pode ser terminado.');
             }
 
             $settlement = $this->newSettlement($winner);
@@ -193,7 +193,7 @@ final class GameService
     public function cancelGame(Game $game): array
     {
         if ($game->status === GameStatus::Ended) {
-            $this->abort(409, 'An ended game cannot be cancelled.');
+            $this->abort(409, 'Um jogo terminado não pode ser cancelado.');
         }
 
         if ($game->status === GameStatus::Interrupted) {
@@ -256,19 +256,19 @@ final class GameService
 
         if ($winnerId !== null && ! in_array($winnerId, $participants, true)) {
             throw ValidationException::withMessages([
-                'winner_id' => 'The winner must be one of the two players.',
+                'winner_id' => 'O vencedor tem de ser um dos dois jogadores.',
             ]);
         }
 
         if ($winnerId === null && ! $endReason->isDraw()) {
             throw ValidationException::withMessages([
-                'winner_id' => 'A null winner requires a draw end reason.',
+                'winner_id' => 'Um vencedor nulo exige que o jogo tenha terminado por empate.',
             ]);
         }
 
         if ($winnerId !== null && $endReason->isDraw()) {
             throw ValidationException::withMessages([
-                'end_reason' => 'A draw end reason requires a null winner.',
+                'end_reason' => 'Um motivo de empate exige que o vencedor seja nulo.',
             ]);
         }
 

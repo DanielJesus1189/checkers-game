@@ -79,13 +79,31 @@ Tabelas de torneio ainda por criar.
 Roles já preparados no modelo; resta gestão completa, settings,
 estatísticas e ledger.
 
+## Fase 06 - Frontend base, autenticação e carteira
+
+Concluída:
+
+- Vue com axios numa única instância, stores setup-style, guards e sessão restaurada.
+- Páginas lazy-load de home, login, registo, perfil, carteira, 403 e 404.
+- Navbar responsiva, saldo da carteira e logout.
+- Perfil com dados, avatar por URL e alteração de password.
+- Carteira com depósitos, levantamentos, preview, confirmação, idempotência e histórico.
+
 ## Fase 06 - Frontend base, auth e carteira
 
 O layout Lab 05, stores e login já existem. O resto começa nesta fase.
 
 ## Fase 07 - Histórico, ranking e torneios
 
-Páginas novas em `src/pages/`.
+- Páginas `history/HistoryPage.vue`, `games/GameDetailPage.vue`,
+  `leaderboard/LeaderboardPage.vue`, `players/PlayerProfilePage.vue` e
+  `tournaments/{TournamentsPage,TournamentDetailPage,MyTournamentsPage}.vue`.
+- Stores `games.js`, `leaderboard.js` e `tournaments.js`, com chamadas pela
+  instância axios de `stores/api.js`.
+- Componentes comuns para badges, links de jogador, filtros, tabela de prémios
+  e bracket SVG; refresh de torneio manual, sem polling ou WebSocket.
+- A QA manual está em `docs/qa-frontend.md`; limitações dos recursos API ficam
+  registadas em `docs/contrato-api.md`.
 
 ## Fase 08 - Administração
 

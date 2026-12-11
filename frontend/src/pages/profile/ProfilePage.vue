@@ -2,13 +2,14 @@
   <section class="mx-auto max-w-3xl space-y-6 px-4 py-12">
     <Card>
       <CardHeader>
-        <CardTitle>Profile Photo</CardTitle>
+        <CardTitle>Fotografia de perfil</CardTitle>
       </CardHeader>
       <CardContent class="flex items-center gap-6">
         <Avatar class="size-24">
           <AvatarImage
             v-if="authStore.currentUser?.photo_url"
             :src="`${appSettings.webBaseUrl}/storage/photos/${authStore.currentUser.photo_url}`"
+            :alt="authStore.currentUser.name"
           />
           <AvatarFallback>
             {{ authStore.currentUser?.name?.charAt(0)?.toUpperCase() || '?' }}
@@ -16,11 +17,11 @@
         </Avatar>
         <div class="flex flex-wrap gap-2">
           <Button type="button" variant="outline" @click="open({ multiple: false })">
-            Choose
+            Escolher ficheiro
           </Button>
-          <Button type="button" :disabled="!selectedFile" @click="savePhoto">Save</Button>
+          <Button type="button" :disabled="!selectedFile" @click="savePhoto">Guardar</Button>
           <Button type="button" variant="ghost" :disabled="!selectedFile" @click="resetPhoto">
-            Cancel
+            Cancelar
           </Button>
         </div>
       </CardContent>
@@ -28,23 +29,23 @@
 
     <Card>
       <CardHeader>
-        <CardTitle>Account Information</CardTitle>
+        <CardTitle>Informações da conta</CardTitle>
       </CardHeader>
       <CardContent>
         <form class="space-y-4" @submit.prevent="saveProfile">
           <div class="space-y-2">
-            <Label for="name">Name</Label>
-            <Input id="name" v-model="form.name" required />
+            <Label for="name">Nome</Label>
+            <Input id="name" v-model="form.name" autocomplete="name" required />
           </div>
           <div class="space-y-2">
-            <Label for="nickname">Nickname</Label>
-            <Input id="nickname" v-model="form.nickname" required />
+            <Label for="nickname">Alcunha</Label>
+            <Input id="nickname" v-model="form.nickname" autocomplete="nickname" required />
           </div>
           <div class="space-y-2">
-            <Label for="email">Email</Label>
+            <Label for="email">E-mail</Label>
             <Input id="email" :model-value="authStore.currentUser?.email" readonly />
           </div>
-          <Button type="submit">Save</Button>
+          <Button type="submit">Guardar alterações</Button>
         </form>
       </CardContent>
     </Card>
@@ -61,6 +62,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { getErrorMessage } from '@/lib/api-errors'
 import { useAPIStore } from '@/stores/api'
 import { useAuthStore } from '@/stores/auth'
 
@@ -95,9 +97,9 @@ const savePhoto = async () => {
       await authStore.loadCurrentUser()
     })(),
     {
-      loading: 'Saving profile photo...',
-      success: 'Profile photo saved',
-      error: (error) => error?.response?.data?.message ?? 'Could not save profile photo',
+      loading: 'A guardar a fotografia de perfil...',
+      success: 'Fotografia de perfil atualizada.',
+      error: (error) => getErrorMessage(error, 'Não foi possível guardar a fotografia de perfil.'),
     },
   )
   resetPhoto()
@@ -111,9 +113,9 @@ const saveProfile = async () => {
       nickname: form.nickname,
     }).then(() => authStore.loadCurrentUser()),
     {
-      loading: 'Saving profile...',
-      success: 'Profile saved',
-      error: (error) => error?.response?.data?.message ?? 'Could not save profile',
+      loading: 'A guardar o perfil...',
+      success: 'Perfil atualizado.',
+      error: (error) => getErrorMessage(error, 'Não foi possível guardar o perfil.'),
     },
   )
 }

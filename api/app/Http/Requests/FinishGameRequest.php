@@ -58,7 +58,7 @@ final class FinishGameRequest extends FormRequest
 
             if (! in_array((int) $winnerId, $participants, true)) {
                 throw ValidationException::withMessages([
-                    'winner_id' => 'The winner must be one of the two players.',
+                    'winner_id' => 'O vencedor tem de ser um dos dois jogadores.',
                 ]);
             }
         }];

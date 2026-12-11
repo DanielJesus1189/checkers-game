@@ -45,7 +45,7 @@ final class TournamentService
     public function update(Tournament $tournament, array $data): Tournament
     {
         if ($tournament->status !== TournamentStatus::Open) {
-            $this->abort(422, 'Only open tournaments can be updated.');
+            $this->abort(422, 'Só torneios abertos podem ser atualizados.');
         }
 
         if (array_key_exists('max_players', $data) || array_key_exists('prize_scheme', $data)) {
@@ -68,11 +68,11 @@ final class TournamentService
     public function register(Tournament $tournament, User $user): array
     {
         if ($user->blocked) {
-            throw new AuthorizationException('Blocked users cannot register for tournaments.');
+            throw new AuthorizationException('Os utilizadores bloqueados não podem inscrever-se em torneios.');
         }
 
         if ($tournament->status !== TournamentStatus::Open) {
-            $this->abort(422, 'Registration is closed for this tournament.');
+            $this->abort(422, 'As inscrições estão fechadas para este torneio.');
         }
 
         // Idempotent: if already registered, return existing
@@ -100,12 +100,12 @@ final class TournamentService
             $t = Tournament::query()->where('id', $tournament->id)->lockForUpdate()->firstOrFail();
 
             if ($t->status !== TournamentStatus::Open) {
-                $this->abort(422, 'Registration is closed for this tournament.');
+                $this->abort(422, 'As inscrições estão fechadas para este torneio.');
             }
 
             $count = TournamentPlayer::query()->where('tournament_id', $t->id)->count();
             if ($count >= $t->max_players) {
-                $this->abort(422, 'The tournament is full.');
+                $this->abort(422, 'O torneio está completo.');
             }
 
             $already = TournamentPlayer::query()
@@ -144,14 +144,14 @@ final class TournamentService
     public function unregister(Tournament $tournament, User $user): array
     {
         if ($tournament->status !== TournamentStatus::Open) {
-            $this->abort(422, 'Cannot leave a tournament that has already started.');
+            $this->abort(422, 'Não é possível sair de um torneio que já começou.');
         }
 
         return DB::transaction(function () use ($tournament, $user): array {
             $t = Tournament::query()->where('id', $tournament->id)->lockForUpdate()->firstOrFail();
 
             if ($t->status !== TournamentStatus::Open) {
-                $this->abort(422, 'Cannot leave a tournament that has already started.');
+                $this->abort(422, 'Não é possível sair de um torneio que já começou.');
             }
 
             $tp = TournamentPlayer::query()
@@ -160,7 +160,7 @@ final class TournamentService
                 ->first();
 
             if ($tp === null) {
-                $this->abort(404, 'You are not registered in this tournament.');
+                $this->abort(404, 'Não está inscrito neste torneio.');
             }
 
             if ($t->entry_fee > 0) {
@@ -183,7 +183,7 @@ final class TournamentService
             $t = Tournament::query()->where('id', $tournament->id)->lockForUpdate()->firstOrFail();
 
             if ($t->status !== TournamentStatus::Open) {
-                $this->abort(422, 'Only open tournaments can be started.');
+                $this->abort(422, 'Só torneios abertos podem ser iniciados.');
             }
 
             $players = TournamentPlayer::query()
@@ -192,7 +192,7 @@ final class TournamentService
                 ->get();
 
             if ($players->count() !== $t->max_players) {
-                $this->abort(422, 'The tournament is not full.');
+                $this->abort(422, 'O torneio não está completo.');
             }
 
             // Seed by rank desc, then user id asc for tie-break
@@ -222,7 +222,7 @@ final class TournamentService
             $t = Tournament::query()->where('id', $tournament->id)->lockForUpdate()->firstOrFail();
 
             if ($t->status !== TournamentStatus::Open) {
-                $this->abort(422, 'Only open tournaments can be cancelled.');
+                $this->abort(422, 'Só torneios abertos podem ser cancelados.');
             }
 
             $players = TournamentPlayer::query()
@@ -301,19 +301,19 @@ final class TournamentService
     private function validatePrizeScheme(int $maxPlayers, mixed $scheme): array
     {
         if (! is_array($scheme)) {
-            throw ValidationException::withMessages(['prize_scheme' => 'Prize scheme must be an object.']);
+            throw ValidationException::withMessages(['prize_scheme' => 'O esquema de prémios tem de ser um objeto.']);
         }
 
         $sum = 0.0;
         foreach ($scheme as $key => $value) {
             if (! is_numeric($value) || $value < 0) {
-                throw ValidationException::withMessages(['prize_scheme' => 'Prize percentages must be non-negative numbers.']);
+                throw ValidationException::withMessages(['prize_scheme' => 'As percentagens dos prémios têm de ser números não negativos.']);
             }
             $sum += (float) $value;
         }
 
         if (abs($sum - 100.0) > 0.01) {
-            throw ValidationException::withMessages(['prize_scheme' => 'Prize scheme percentages must sum to 100.']);
+            throw ValidationException::withMessages(['prize_scheme' => 'As percentagens do esquema de prémios têm de somar 100.']);
         }
 
         return $scheme;

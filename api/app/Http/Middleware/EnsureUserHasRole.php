@@ -34,7 +34,7 @@ class EnsureUserHasRole
         );
 
         if (! in_array($user->role->value, $roleCodes, true)) {
-            throw new AuthorizationException('You do not have permission to access this resource.');
+            throw new AuthorizationException('Não tem permissão para aceder a este recurso.');
         }
 
         return $next($request);

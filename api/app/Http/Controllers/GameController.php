@@ -101,7 +101,7 @@ class GameController extends Controller
             ], true);
 
         if (! $game->involves($request->user()) && ! $isPublicFinished) {
-            throw new AuthorizationException('You cannot view this game.');
+            throw new AuthorizationException('Não pode ver este jogo.');
         }
 
         return new GameResource($game->loadMissing(['player1', 'player2', 'winner']));
@@ -128,7 +128,7 @@ class GameController extends Controller
 
     private function denyClientWrite(): never
     {
-        throw new AuthorizationException('Games can only be written by the game server.');
+        throw new AuthorizationException('Os jogos só podem ser escritos pelo servidor de jogo.');
     }
 
     private function perPage(Request $request): int

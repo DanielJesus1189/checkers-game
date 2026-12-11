@@ -61,7 +61,7 @@ final class SettingsService
         $rate = $this->integer('exchange_rate');
 
         if ($rate < 1) {
-            throw new InvalidArgumentException('The exchange rate setting must be positive.');
+            throw new InvalidArgumentException('A taxa de câmbio tem de ser positiva.');
         }
 
         return $rate;
@@ -72,7 +72,7 @@ final class SettingsService
         $fee = $this->integer('fee_percent');
 
         if ($fee < 0 || $fee >= 100) {
-            throw new InvalidArgumentException('The fee percent setting must be between 0 and 99.');
+            throw new InvalidArgumentException('A comissão tem de estar entre 0 e 99.');
         }
 
         return $fee;
@@ -88,7 +88,7 @@ final class SettingsService
         $k = $this->integer('rank_k');
 
         if ($k < 1) {
-            throw new InvalidArgumentException('The rank K setting must be positive.');
+            throw new InvalidArgumentException('O valor K do rank tem de ser positivo.');
         }
 
         return $k;

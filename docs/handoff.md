@@ -1,94 +1,37 @@
-# Handoff - Phase 5 (Administration) - API
+# Handoff — localização pt-PT e Fase 7
 
-## 1) Goal
-- Goal: "Phase 5 - Administration" (API side only).
-- Files/skills to load first:
-  - `AGENTS.md` (root), `api/AGENTS.md`
-  - `.agents/skills/checkers-phase-workflow/SKILL.md` (+ `references/phases.md`, `references/defaults.md`)
-  - `.agents/skills/checkers-api-laravel/SKILL.md` (+ `references/`)
-  - `.agents/skills/checkers-payment-gateway/SKILL.md` (ledger context)
-  - `.agents/skills/checkers-project-overview/SKILL.md`
-  - `docs/progresso.md`, `docs/contrato-api.md`, `docs/modelo-dados.md`, `docs/decisoes.md`
+## Estado atual
 
-Rules (repeat): do not run git commit or any git write command. Do not add dependencies. Do not edit Boost-managed files (api/AGENTS.md, api/CLAUDE.md, api/.agents/skills, api/.claude/skills). Only implement Phase 5 API; no frontend/WebSocket changes beyond notes.
+- A implementação da Fase 7 foi reconstruída com base na especificação, nos contratos da API e no código existente; não havia uma versão original commitada para restaurar.
+- A interface, mensagens da API/WebSocket e dados de demonstração estão em Português de Portugal. Identificadores técnicos, rotas, campos JSON, enums e eventos mantêm-se inalterados.
+- As migrações de moeda e conteúdo de demonstração foram aplicadas à base de dados local, sem a recriar.
+- Frontend e WebSocket já estavam ativos. A API respondia em `8000` através de um `php artisan serve` existente; não foi iniciado outro processo `composer run dev` para evitar conflito de porta. A presença de um worker da fila não foi confirmada.
 
-## 2) Status table (tasks 1-9)
-| Task | Status |
-|---|---|
-| 1. Data model (admin_logs, user block/note fields, AdminAction enum, AdminLog model/factory, AdminLogger) | done |
-| 2. User management (admin routes under /api/admin/users..., list/detail/block/unblock/role/delete/restore/note, logging, safeguards) | done (core implemented; some edge cases like “last active admin” checks may need tightening) |
-| 3. System settings (GET/PUT /api/admin/settings, validation, fee_percent locked, SettingsService extended, logging) | done (basic) |
-| 4. Statistics/metrics (GET /api/admin/stats) | partial (stub only) |
-| 5. Financial audit ledger (GET /api/admin/ledger, export, reconciliation, GET /api/admin/transactions/{id}) | partial (stubs; show implemented) |
-| 6. Moderation/audit trail (GET /api/admin/logs, user admin note) | done (logs index + note done; append-only enforced by no update/delete routes) |
-| 7. Tests (Pest feature tests for Phase 5) | not started (existing UsersAuthorization/Settings/UserPolicy adjusted/passed; full Phase 5 suite not written) |
-| 8. Seeders (admin logs, blocked/deleted demo users) | not started |
-| 9. Docs/progress/skill refs updates | not started |
+## Alterações relevantes
 
-## 3) Partial / not started details
-### Task 4 (done, basic)
-- Implemented `app/Services/StatsService.php` and wired into `AdminStatsController@index` with `from/to` (default last 30 days), caching (60s keyed by range). Returns users/games/economy/tournaments/top lists (basic aggregates). May need refinement (active users definition, exact fields) to match prompt tests exactly.
+- Frontend da Fase 7: histórico, detalhe de jogo, classificação, perfis públicos e páginas de torneios, com estados de carregamento/erro e formatação pt-PT.
+- Moeda formatada como `1 Coin` / `N Coins`; os valores continuam a vir das definições da API.
+- API: locale `pt_PT`, mensagens de validação/erro e conteúdo de demonstração traduzidos; migration reversível para atualizar registos semeados já existentes.
+- WebSocket: mensagens visíveis traduzidas; nomes de eventos e códigos de erro preservados.
+- README atualizado para `composer run dev` na API e `npm run dev` nos WebSockets e no frontend.
+- Checklist manual traduzida em `docs/qa-frontend.md`.
 
-### Task 5 (partial, improved)
-- `AdminLedgerController@index`: filters include `type,status,user_id,game_id,tournament_id,date_from,date_to,amount_min,amount_max`, totals for completed set, uses `TransactionAdminResource` (includes user nickname/email). Basic CSV export (chunked) and reconciliation now checks (a) wallet sum vs balance and (b) balance_after chain coherence per user (first break reported). Still missing: full (c),(d) checks, more streaming/CSV details if specified, and any additional filters from prompt not yet covered.
-- Files: `api/app/Http/Controllers/AdminLedgerController.php`, `api/app/Http/Resources/TransactionAdminResource.php`.
+## Verificação
 
-### Task 7 (not started)
-- Missing: Pest feature tests per prompt (authz matrix for all admin routes, users flows + safeguards + logs, settings rules + logs + public reflection, stats numbers/caching, ledger filters/totals/export/reconciliation behaviors, logs filters/append-only).
-- Next concrete step: start with a narrow feature test file (e.g. `AdminUsersTest.php`) using factories and patterns from existing tests.
+- API: `php artisan test --compact` — 171 testes passaram (908 asserções).
+- WebSocket: `npm test` e `npm run lint` passaram.
+- Frontend: ESLint sem correção automática, Oxlint em `src` e `npm run build` passaram.
+- Browser: home, lista de torneios e detalhe de torneio carregaram; os nomes de demonstração aparecem em pt-PT.
+- A versão local de Node é `v24.11.1`, abaixo do requisito declarado pelo frontend (`^22.18.0 || >=24.12.0`); o build passou apesar do aviso de engine.
 
-### Task 8 (not started)
-- Missing: seeders for admin log entries, blocked users, soft-deleted users with reasons (for Phase 8 demo data).
-- Files: `api/database/seeders/*` (add/update), call from `DatabaseSeeder.php`.
+## Trabalho ainda pendente
 
-### Task 9 (not started)
-- Missing: update `docs/contrato-api.md`, `docs/modelo-dados.md`, `docs/decisoes.md`, `docs/progresso.md`, and skill refs (`checkers-phase-workflow/references/phases.md`, `checkers-api-laravel`, `checkers-websocket-server` notes about blocked users/internal verify behavior) as specified.
+- Completar a checklist manual em `docs/qa-frontend.md`: autenticação, perfil, carteira, histórico, classificação, inscrições/saídas e layouts móveis.
+- Confirmar os fluxos de saldo insuficiente e os diferentes estados/brackets sem executar ações que alterem dados de demonstração sem necessidade.
+- A Fase 7 continua parcialmente aberta até concluir esse QA.
 
-## 4) Files created/modified so far (key ones)
-Created:
-- `api/app/AdminAction.php`
-- `api/database/migrations/2026_11_29_192255_add_admin_block_fields_to_users_table.php` (edited to add blocked_at/blocked_reason/blocked_by/admin_note)
-- `api/database/migrations/2026_11_29_192502_create_admin_logs_table.php`
-- `api/app/Models/AdminLog.php`
-- `api/database/factories/AdminLogFactory.php`
-- `api/app/Services/AdminLogger.php`
-- `api/app/Http/Controllers/AdminSettingsController.php`
-- `api/app/Http/Controllers/AdminLogController.php`
-- `api/app/Http/Controllers/AdminStatsController.php` (stub)
-- `api/app/Http/Controllers/AdminLedgerController.php` (stub)
-- `api/app/Http/Resources/AdminUserResource.php`
-- `api/app/Http/Resources/AdminLogResource.php`
-- `api/app/Http/Requests/AdminBlockUserRequest.php`
-- `api/app/Http/Requests/AdminUpdateUserRoleRequest.php`
-- `api/app/Http/Requests/AdminUpdateUserNoteRequest.php`
+## Cuidados para a continuação
 
-Modified:
-- `api/app/Models/User.php` (fillable/casts for admin fields + blockedBy relation)
-- `api/app/Http/Controllers/UserController.php` (admin user management methods + logging; route params changed to userId)
-- `api/routes/api.php` (admin routes under /api/admin for users/settings/logs/stats/ledger; removed old admin users under /api/users)
-- `api/tests/Feature/UsersAuthorizationTest.php` (updated for new admin routes)
-- `api/app/Services/SettingsService.php` (added game_clock_seconds/reconnect_grace_seconds to defaults/public)
-- `docs/handoff.md` (this file)
-
-## 5) Decisions already made / deviations
-- Admin user routes moved to `/api/admin/users...` (replacing previous `/api/users` admin-only index/store/destroy). Self show/update still available via existing `/api/users/{id}` route group with policy (self or admin). Tests updated accordingly.
-- `AdminLogger` uses model mass assignment; `AdminLog` has `$fillable` including `admin_id`.
-- Settings: `fee_percent` is read-only in admin update; extra editable keys `game_clock_seconds`, `reconnect_grace_seconds` supported via SettingsService/config defaults.
-- Stats/Ledger controllers currently return minimal stubs to keep routes working; full logic pending (documented in Task 4/5).
-- All existing tests pass after changes (153 passed).
-
-## 6) Failing/skipped tests
-- None currently failing (full suite: `cd api && php artisan test --compact` => 153 passed). Re-run after further changes.
-
-## 7) Commands to run
-- From repo root:
-  - Setup/migrate/seed: `cd api && php artisan migrate:fresh --seed`
-  - Route check: `cd api && php artisan route:list --path=api/admin`
-  - Narrow tests: `cd api && php artisan test --compact --filter=UsersAuthorization` (or other filters)
-  - Full suite: `cd api && php artisan test --compact`
-  - Pint (dirty): `cd api && vendor/bin/pint --dirty --format agent`
-
-## 8) Ready-to-paste continuation prompt
-Continue Phase 5 from docs/handoff.md. Load the project skills, read the handoff first, then finish the pending tasks (implement StatsService + AdminStatsController, implement ledger listing/export/reconciliation + TransactionAdminResource, add Phase 5 Pest tests, add seeders, update docs/contrato-api/modelo-dados/decisoes/progresso and skill refs), run verification (migrate:fresh --seed, route:list api/admin, full test suite, Pint) and give the final report.
-
-Rules (repeat): do not run git commit or any git write command. Do not add dependencies. Do not edit Boost-managed files (api/AGENTS.md, api/CLAUDE.md, api/.agents/skills, api/.claude/skills). All admin routes under /api/admin with auth:sanctum + not-blocked + role:admin; only wallet changes via WalletService; follow existing conventions.
+- Não traduzir identificadores técnicos nem alterar contratos da API/WebSocket sem atualizar a documentação correspondente.
+- Evitar `Pint --dirty` sem rever o diff de UTF-8: uma execução anterior corrompeu acentos em texto português.
+- Não fazer commits automaticamente.

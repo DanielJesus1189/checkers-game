@@ -91,7 +91,7 @@ it('returns 422 for insufficient balance without calling the gateway', function 
         'value' => 9,
     ])
         ->assertUnprocessable()
-        ->assertJsonPath('errors.balance.0', 'The wallet does not have enough balance.');
+        ->assertJsonPath('errors.balance.0', 'A carteira não tem saldo suficiente.');
 
     Http::assertNothingSent();
     expect($user->transactions()->count())->toBe(0)
@@ -102,8 +102,8 @@ it('returns 422 and reverses the debit when the gateway rejects a withdrawal', f
     Http::preventStrayRequests();
     Http::fake([
         'https://dad-payments-api.vercel.app/api/withdraws' => Http::response([
-            'message' => 'Conta inexistente.',
-            'errors' => ['reference' => ['Conta inexistente.']],
+            'message' => 'Ocorreu um erro no pagamento. Tente novamente.',
+            'errors' => ['reference' => ['Ocorreu um erro no pagamento. Tente novamente.']],
         ], 422),
     ]);
 
@@ -117,7 +117,7 @@ it('returns 422 and reverses the debit when the gateway rejects a withdrawal', f
         'value' => 9,
     ])
         ->assertUnprocessable()
-        ->assertJsonPath('errors.reference.0', 'Conta inexistente.');
+        ->assertJsonPath('errors.reference.0', 'Ocorreu um erro no pagamento. Tente novamente.');
 
     $this->assertDatabaseHas('transactions', [
         'user_id' => $user->id,
@@ -155,7 +155,7 @@ it('returns 503 and reverses the debit when the gateway returns 500', function (
         'value' => 9,
     ])
         ->assertServiceUnavailable()
-        ->assertJsonPath('message', 'The payment gateway is unavailable; withdrawal transaction 1 was reversed.');
+        ->assertJsonPath('message', 'O serviço de pagamentos está indisponível; a transação de levantamento 1 foi revertida.');
 
     expect(Wallet::query()->where('user_id', $user->id)->value('balance'))->toBe(100)
         ->and($user->transactions()->where('type', 'reversal')->count())->toBe(1);
@@ -177,7 +177,7 @@ it('returns 503 and keeps the debit reserved when the gateway times out', functi
         'value' => 9,
     ])
         ->assertServiceUnavailable()
-        ->assertJsonPath('message', 'The gateway response is unknown; withdrawal transaction 1 remains pending and the debit was not reversed.');
+        ->assertJsonPath('message', 'A resposta do gateway é desconhecida; a transação de levantamento 1 permanece pendente e o débito não foi revertido.');
 
     $this->assertDatabaseHas('transactions', [
         'user_id' => $user->id,
@@ -291,8 +291,8 @@ it('returns 422 and reverses the debit for simulated gateway rejections', functi
     Http::preventStrayRequests();
     Http::fake([
         'https://dad-payments-api.vercel.app/api/withdraws' => Http::response([
-            'message' => 'Rejected by gateway.',
-            'errors' => ['reference' => ['Rejected by gateway.']],
+            'message' => 'Ocorreu um erro no pagamento. Tente novamente.',
+            'errors' => ['reference' => ['Ocorreu um erro no pagamento. Tente novamente.']],
         ], 422),
     ]);
 
@@ -304,7 +304,7 @@ it('returns 422 and reverses the debit for simulated gateway rejections', functi
         'type' => $type->value,
         'reference' => $reference,
         'value' => $value,
-    ])->assertUnprocessable()->assertJsonPath('errors.reference.0', 'Rejected by gateway.');
+    ])->assertUnprocessable()->assertJsonPath('errors.reference.0', 'Ocorreu um erro no pagamento. Tente novamente.');
 
     expect(Wallet::query()->where('user_id', $user->id)->value('balance'))->toBe(1000)
         ->and($user->transactions()->where('type', 'reversal')->count())->toBe(1);

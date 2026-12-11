@@ -25,7 +25,7 @@ final class EnsureServiceToken
             || ! is_string($provided)
             || ! hash_equals($expected, $provided)
         ) {
-            throw new AuthenticationException('Invalid service token.');
+            throw new AuthenticationException('Token de serviço inválido.');
         }
 
         return $next($request);

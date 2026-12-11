@@ -1,17 +1,32 @@
-import { computed, ref } from 'vue'
+﻿import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { useAPIStore } from './api'
 import { useSocketStore } from './socket'
+import { useGamesStore } from './games'
+import { useLeaderboardStore } from './leaderboard'
+import { useTournamentsStore } from './tournaments'
+import { useWalletStore } from './wallet'
 
 export const useAuthStore = defineStore('auth', () => {
   const apiStore = useAPIStore()
   const socketStore = useSocketStore()
+  const gamesStore = useGamesStore()
+  const leaderboardStore = useLeaderboardStore()
+  const tournamentsStore = useTournamentsStore()
+  const walletStore = useWalletStore()
   const currentUser = ref(undefined)
   const isLoggedIn = computed(() => currentUser.value !== undefined)
   const currentUserID = computed(() => currentUser.value?.id)
 
+  const clearUserData = () => {
+    gamesStore.clearUserSpecific()
+    leaderboardStore.clearUserPosition()
+    tournamentsStore.clearUserData()
+    walletStore.clearUserData()
+  }
+
   const reloadLocalToken = () => {
-    apiStore.token = sessionStorage.getItem('token') || undefined
+    apiStore.token = localStorage.getItem('token') || undefined
     if (apiStore.token) {
       apiStore.setAuthenticationHeader(apiStore.token)
     } else {
@@ -22,6 +37,7 @@ export const useAuthStore = defineStore('auth', () => {
   const loadCurrentUser = async () => {
     if (!apiStore.token) {
       currentUser.value = undefined
+      clearUserData()
       return false
     }
     try {
@@ -33,6 +49,7 @@ export const useAuthStore = defineStore('auth', () => {
       currentUser.value = undefined
       apiStore.resetAuthenticationHeader()
       socketStore.emitLeave()
+      clearUserData()
       return false
     }
   }
@@ -43,10 +60,21 @@ export const useAuthStore = defineStore('auth', () => {
     return currentUser.value
   }
 
+  const register = async (payload) => {
+    await apiStore.postRegister(payload)
+    await loadCurrentUser()
+    return currentUser.value
+  }
+
   const logout = async () => {
     socketStore.emitLeave()
-    await apiStore.postLogout()
-    currentUser.value = undefined
+    try {
+      await apiStore.postLogout()
+    } finally {
+      apiStore.resetAuthenticationHeader()
+      currentUser.value = undefined
+      clearUserData()
+    }
   }
 
   return {
@@ -56,6 +84,7 @@ export const useAuthStore = defineStore('auth', () => {
     reloadLocalToken,
     loadCurrentUser,
     login,
+    register,
     logout,
   }
 })

@@ -20,7 +20,7 @@ class TournamentFactory extends Factory
         $maxPlayers = fake()->randomElement([4, 8, 16]);
 
         return [
-            'name' => fake()->words(3, true).' Tournament',
+            'name' => fake()->words(3, true).' Torneio',
             'status' => TournamentStatus::Open,
             'entry_fee' => 10,
             'max_players' => $maxPlayers,

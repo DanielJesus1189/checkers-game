@@ -18,7 +18,7 @@ description: "Frontend Vue 3.5/Vite 8/Pinia 4/Router 5/Tailwind 4/shadcn-vue/vue
 
 ## Autenticação
 
-- Guardar o token em `sessionStorage` sob `token`; não cachear o utilizador em localStorage.
+- Guardar o token em `localStorage` sob `token`; não cachear o utilizador.
 - Restaurar sessão com `_firstRoute`, `reloadLocalToken()` e `loadCurrentUser()`.
 - POST `/api/login` gera o token; GET `/api/users/me` devolve o utilizador.
 - POST `/api/logout` revoga o token atual.
@@ -38,3 +38,20 @@ description: "Frontend Vue 3.5/Vite 8/Pinia 4/Router 5/Tailwind 4/shadcn-vue/vue
 
 O frontend apresenta o estado e envia comandos ao WebSocket; não importa nem
 implementa regras de jogo. O servidor aplica a única regraset hardcoded.
+
+## Fase 7 — histórico, ranking e torneios
+
+- Páginas: `pages/history/HistoryPage.vue`, `pages/games/GameDetailPage.vue`,
+  `pages/leaderboard/LeaderboardPage.vue`, `pages/players/PlayerProfilePage.vue`
+  e as páginas `TournamentsPage.vue`, `TournamentDetailPage.vue` e
+  `MyTournamentsPage.vue` em `pages/tournaments/`.
+- Stores setup-style: `stores/games.js`, `stores/leaderboard.js` e
+  `stores/tournaments.js`; chamadas REST permanecem na instância axios única
+  de `stores/api.js`.
+- Componentes comuns reutilizáveis ficam em `components/common/`: badges de
+  resultado/tipo/status, `RankChange`, `PlayerLink`, `FilterBar`,
+  `PrizeSchemeTable`, `BracketView` e `BracketMatch`.
+- O histórico mantém filtros na query string com `composables/useUrlFilters.js`.
+  Estado de histórico, posição própria, inscrições e carteira é limpo no logout.
+- Os torneios são actualizados manualmente; não adicionar sockets ou polling
+  antes da fase 14. Brackets são HTML/CSS/SVG sem dependência adicional.

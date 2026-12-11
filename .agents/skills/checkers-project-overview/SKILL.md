@@ -48,3 +48,16 @@ componentes shadcn-vue/vue-sonner.
 3. Dinheiro e rank só mudam na API, numa transação atómica e idempotente.
 4. Tokens Sanctum são validados no servidor por `GET /api/users/me`.
 5. Todo o valor configurável vive em `settings`, com fallback no ambiente/config.
+
+## Idioma e terminologia
+
+- O idioma da aplicação é **Português (Portugal, pt-PT)**. Todo o texto visível
+  ao utilizador (UI, mensagens de validação/erro da API e do WebSocket, dados
+  semeados, emails/notificações) deve ser escrito em pt-PT.
+- Usar o glossário oficial em `docs/glossario.md` para garantir consistência.
+- Não traduzir identificadores técnicos: nomes de código, ficheiros/pastas,
+  rotas, campos JSON, valores/nomes de enums, colunas/tabelas BD, nomes de
+  eventos Socket.IO, códigos de erro estáveis e variáveis de ambiente.
+- Moeda virtual: **Coins** (singular **1 Coin**). Nunca usar "Coins",
+  "Coin" nem a abreviatura "Coins". O frontend formata montantes a partir das
+  definições (`currency_symbol`/`currency_name`) e trata singular/plural.

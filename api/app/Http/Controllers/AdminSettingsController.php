@@ -22,21 +22,21 @@ class AdminSettingsController extends Controller
     {
         $data = [
             'currency' => [
-                ['key' => 'currency_name', 'label' => 'Currency name', 'type' => 'string', 'value' => $this->settings->string('currency_name'), 'editable' => true, 'description' => 'Display name of in-game currency'],
-                ['key' => 'currency_symbol', 'label' => 'Currency symbol', 'type' => 'string', 'value' => $this->settings->string('currency_symbol'), 'editable' => true, 'description' => 'Short symbol (e.g. DC)'],
+                ['key' => 'currency_name', 'label' => 'Nome da moeda', 'type' => 'string', 'value' => $this->settings->string('currency_name'), 'editable' => true, 'description' => 'Nome apresentado da moeda virtual'],
+                ['key' => 'currency_symbol', 'label' => 'Símbolo da moeda', 'type' => 'string', 'value' => $this->settings->string('currency_symbol'), 'editable' => true, 'description' => 'Símbolo curto (ex.: Coins)'],
             ],
             'economy' => [
-                ['key' => 'exchange_rate', 'label' => 'Exchange rate (EUR to DC)', 'type' => 'integer', 'value' => $this->settings->integer('exchange_rate'), 'editable' => true, 'description' => '1 EUR = N DC', 'min' => 1],
-                ['key' => 'fee_percent', 'label' => 'Platform fee (%)', 'type' => 'integer', 'value' => $this->settings->integer('fee_percent'), 'editable' => false, 'description' => 'Fixed by assignment (not editable)'],
-                ['key' => 'ranked_entry_fee', 'label' => 'Ranked entry fee (DC)', 'type' => 'integer', 'value' => $this->settings->rankedEntryFee(), 'editable' => true, 'description' => 'Entry fee for ranked games', 'min' => 0],
+                ['key' => 'exchange_rate', 'label' => 'Taxa de câmbio (EUR para Coins)', 'type' => 'integer', 'value' => $this->settings->integer('exchange_rate'), 'editable' => true, 'description' => '1 EUR = N Coins', 'min' => 1],
+                ['key' => 'fee_percent', 'label' => 'Comissão da plataforma (%)', 'type' => 'integer', 'value' => $this->settings->integer('fee_percent'), 'editable' => false, 'description' => 'Fixo pelo enunciado (não editável)'],
+                ['key' => 'ranked_entry_fee', 'label' => 'Taxa de entrada ranked (Coins)', 'type' => 'integer', 'value' => $this->settings->rankedEntryFee(), 'editable' => true, 'description' => 'Taxa de entrada para jogos ranked', 'min' => 0],
             ],
             'rank' => [
-                ['key' => 'rank_initial', 'label' => 'Initial rank', 'type' => 'integer', 'value' => $this->settings->rankInitial(), 'editable' => true, 'description' => 'Starting rank for new users'],
-                ['key' => 'rank_k', 'label' => 'Rank K factor', 'type' => 'integer', 'value' => $this->settings->rankK(), 'editable' => true, 'description' => 'K factor for rank updates', 'min' => 1, 'max' => 100],
+                ['key' => 'rank_initial', 'label' => 'Rank inicial', 'type' => 'integer', 'value' => $this->settings->rankInitial(), 'editable' => true, 'description' => 'Rank inicial para novos utilizadores'],
+                ['key' => 'rank_k', 'label' => 'Fator K do rank', 'type' => 'integer', 'value' => $this->settings->rankK(), 'editable' => true, 'description' => 'Fator K para atualização do rank', 'min' => 1, 'max' => 100],
             ],
             'time' => [
-                ['key' => 'game_clock_seconds', 'label' => 'Game clock (seconds)', 'type' => 'integer', 'value' => (int) $this->getSettingRaw('game_clock_seconds', (string) config('checkers.game.clock_seconds', 600)), 'editable' => true, 'description' => 'Clock per game', 'min' => 30, 'max' => 7200],
-                ['key' => 'reconnect_grace_seconds', 'label' => 'Reconnect grace (seconds)', 'type' => 'integer', 'value' => (int) $this->getSettingRaw('reconnect_grace_seconds', (string) config('checkers.game.reconnect_grace_seconds', 60)), 'editable' => true, 'description' => 'Grace period to reconnect', 'min' => 0, 'max' => 600],
+                ['key' => 'game_clock_seconds', 'label' => 'Relógio do jogo (segundos)', 'type' => 'integer', 'value' => (int) $this->getSettingRaw('game_clock_seconds', (string) config('checkers.game.clock_seconds', 600)), 'editable' => true, 'description' => 'Tempo por jogo', 'min' => 30, 'max' => 7200],
+                ['key' => 'reconnect_grace_seconds', 'label' => 'Tolerância de reconexão (segundos)', 'type' => 'integer', 'value' => (int) $this->getSettingRaw('reconnect_grace_seconds', (string) config('checkers.game.reconnect_grace_seconds', 60)), 'editable' => true, 'description' => 'Período de tolerância para reconexão', 'min' => 0, 'max' => 600],
             ],
         ];
 
@@ -65,11 +65,11 @@ class AdminSettingsController extends Controller
 
         $input = $request->all();
         if (array_key_exists('fee_percent', $input)) {
-            throw ValidationException::withMessages(['fee_percent' => ['fee_percent is not editable.']]);
+            throw ValidationException::withMessages(['fee_percent' => ['A comissão (fee_percent) não é editável.']]);
         }
         foreach (array_keys($input) as $key) {
             if (! array_key_exists($key, $allowed)) {
-                throw ValidationException::withMessages([$key => ["Unknown or non-editable setting: {$key}"]]);
+                throw ValidationException::withMessages([$key => ["Definição desconhecida ou não editável: {$key}"]]);
             }
         }
 
@@ -104,6 +104,6 @@ class AdminSettingsController extends Controller
             ], $request);
         }
 
-        return response()->json(['data' => 'Settings updated']);
+        return response()->json(['data' => 'Definições atualizadas.']);
     }
 }

@@ -30,7 +30,7 @@ final class PaymentReference implements ValidationRule
         };
 
         if (! $valid) {
-            $fail('The reference is not valid for '.$this->type->value.'.');
+            $fail('A referência indicada não é válida para o método de pagamento '.$this->type->value.'.');
         }
     }
 }
