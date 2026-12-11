@@ -107,7 +107,14 @@ O layout Lab 05, stores e login já existem. O resto começa nesta fase.
 
 ## Fase 08 - Administração
 
-Painel por role.
+- Dashboard, gestão de utilizadores, torneios, definições, livro-razão e
+  auditoria em `frontend/src/pages/admin/`, protegidos por papel.
+- Stores e componentes administrativos reutilizáveis; filtros na URL e estado
+  administrativo limpo no logout.
+- Não inventar séries diárias nem alterar a API nesta fase; documentar os gaps
+  da API e validar os restantes fluxos em `docs/qa-frontend.md`.
+- A fase só fecha depois da QA de administrador/jogador e do tratamento dos
+  gaps da API registados.
 
 ## Fase 09 - Motor de regras
 

@@ -88,11 +88,29 @@ export const useAPIStore = defineStore('api', () => {
   const joinTournament = (id) => axios.post(`/tournaments/${id}/join`)
   const leaveTournament = (id) => axios.delete(`/tournaments/${id}/join`)
 
-  // Admin (minimal)
+  // Administration
   const getAdminUsers = (params) => axios.get('/admin/users', { params })
-  const getAdminStats = () => axios.get('/admin/status')
+  const getAdminUser = (id) => axios.get(`/admin/users/${id}`)
+  const createAdminUser = (payload) => axios.post('/admin/users', payload)
+  const blockAdminUser = (id, reason) => axios.patch(`/admin/users/${id}/block`, { reason })
+  const unblockAdminUser = (id) => axios.patch(`/admin/users/${id}/unblock`)
+  const updateAdminUserRole = (id, role) => axios.patch(`/admin/users/${id}/role`, { role })
+  const deleteAdminUser = (id) => axios.delete(`/admin/users/${id}`)
+  const restoreAdminUser = (id) => axios.post(`/admin/users/${id}/restore`)
+  const updateAdminUserNote = (id, note) => axios.patch(`/admin/users/${id}/note`, { note })
+  const getAdminStats = (params) => axios.get('/admin/stats', { params })
   const getAdminSettings = () => axios.get('/admin/settings')
   const updateAdminSettings = (payload) => axios.put('/admin/settings', payload)
+  const getAdminLedger = (params) => axios.get('/admin/ledger', { params })
+  const exportAdminLedger = (params) =>
+    axios.get('/admin/ledger/export', { params, responseType: 'blob' })
+  const getAdminLedgerReconciliation = () => axios.get('/admin/ledger/reconciliation')
+  const getAdminTransaction = (id) => axios.get(`/admin/transactions/${id}`)
+  const getAdminLogs = (params) => axios.get('/admin/logs', { params })
+  const createAdminTournament = (payload) => axios.post('/admin/tournaments', payload)
+  const updateAdminTournament = (id, payload) => axios.put(`/admin/tournaments/${id}`, payload)
+  const startAdminTournament = (id) => axios.post(`/admin/tournaments/${id}/start`)
+  const cancelAdminTournament = (id) => axios.post(`/admin/tournaments/${id}/cancel`)
 
   return {
     token,
@@ -122,8 +140,25 @@ export const useAPIStore = defineStore('api', () => {
     joinTournament,
     leaveTournament,
     getAdminUsers,
+    getAdminUser,
+    createAdminUser,
+    blockAdminUser,
+    unblockAdminUser,
+    updateAdminUserRole,
+    deleteAdminUser,
+    restoreAdminUser,
+    updateAdminUserNote,
     getAdminStats,
     getAdminSettings,
     updateAdminSettings,
+    getAdminLedger,
+    exportAdminLedger,
+    getAdminLedgerReconciliation,
+    getAdminTransaction,
+    getAdminLogs,
+    createAdminTournament,
+    updateAdminTournament,
+    startAdminTournament,
+    cancelAdminTournament,
   }
 })

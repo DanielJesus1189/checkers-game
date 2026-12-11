@@ -55,3 +55,18 @@ implementa regras de jogo. O servidor aplica a única regraset hardcoded.
   Estado de histórico, posição própria, inscrições e carteira é limpo no logout.
 - Os torneios são actualizados manualmente; não adicionar sockets ou polling
   antes da fase 14. Brackets são HTML/CSS/SVG sem dependência adicional.
+
+## Fase 8 — Administração
+
+- Rotas `/admin` protegidas por `requiresAuth` e `requiresRole: 'admin'`;
+  páginas lazy-loaded em `pages/admin/` dentro de `layouts/AdminLayout.vue`.
+- `stores/admin.js` mantém estatísticas, utilizadores, definições, torneios,
+  livro-razão, reconciliação, transações e auditoria; limpar tudo no logout.
+- APIs administrativas ficam na instância axios única de `stores/api.js`.
+- Componentes administrativos comuns em `components/admin/`; reutilizar
+  `CurrencyAmount`, `ConfirmDialog`, `PageHeader`, `FilterBar` e paginação.
+- Filtros administrativos sincronizados com a query string. Não inventar séries
+  diárias que a API não fornece; exportar CSV com o Bearer token.
+- Limitações conhecidas: estatísticas sem séries temporais, CSV sem aplicar
+  filtros, criação sem papel, ausência de logs de torneios e divergência na
+  validação/pagamento dos esquemas de prémios.

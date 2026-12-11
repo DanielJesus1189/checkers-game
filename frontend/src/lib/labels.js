@@ -64,6 +64,33 @@ export const transactionStatusLabels = {
   failed: 'Falhou',
 }
 
+export const adminRoleLabels = {
+  A: 'Administrador',
+  U: 'Utilizador',
+}
+
+export const adminUserStatusLabels = {
+  active: 'Ativo',
+  blocked: 'Bloqueado',
+  deleted: 'Eliminado',
+}
+
+export const adminActionLabels = {
+  user_blocked: 'Utilizador bloqueado',
+  user_unblocked: 'Utilizador desbloqueado',
+  user_role_changed: 'Papel do utilizador alterado',
+  user_deleted: 'Utilizador eliminado',
+  user_restored: 'Utilizador restaurado',
+  user_created: 'Utilizador criado',
+  user_note_updated: 'Nota interna atualizada',
+  settings_updated: 'Definições atualizadas',
+}
+
+export const adminTargetTypeLabels = {
+  user: 'Utilizador',
+  setting: 'Definição',
+}
+
 export const paymentTypeLabels = {
   MBWAY: 'MB WAY',
   PAYPAL: 'PayPal',

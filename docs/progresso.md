@@ -127,6 +127,19 @@ criação ranked `201`, finish `200`, retry de finish `200`, cancel depois de
 - [~] Dados/API também podem expor movimento fora da faixa (seed `33-29`), prémios divergentes do esquema e seeds repetidos após saída/reinscrição; o frontend mostra os dados da API sem os alterar
 - [ ] Verificar manualmente todos os fluxos de saldo, estados de torneio/bracket e viewports conforme a checklist de QA
 
+## Fase 08 — Frontend: administração
+
+- [x] Rotas lazy-loaded protegidas por autenticação/papel, layout responsivo e navegação condicional.
+- [x] Dashboard com intervalo na URL, métricas agregadas, classificação, jogos por tipo e torneios por estado.
+- [x] Gestão de utilizadores com pesquisa, filtros, ordenação, paginação, criação, detalhe, bloqueio, alteração de papel, nota, eliminação lógica e restauro.
+- [x] Gestão de torneios com criação/edição, esquema de prémios, início apenas com lotação completa e cancelamento confirmado.
+- [x] Definições com validação, confirmação, descarte e atualização das definições públicas após guardar.
+- [x] Livro-razão com filtros, totais, exportação CSV autenticada, detalhe de transação e reconciliação.
+- [x] Registo de auditoria paginado e apenas de leitura; estado administrativo limpo no logout.
+- [~] QA manual no browser e nos fluxos de administrador/jogador pendente.
+- [~] Séries diárias, exportação CSV filtrada, papel na criação e logs de torneios dependem de gaps da API.
+- [~] Inconsistência entre validação e pagamento das percentagens de prémios; registada em `docs/qa-frontend.md`.
+
 ## Fases seguintes
 
 **Estado parcial pós-migração**
@@ -141,7 +154,7 @@ criação ranked `201`, finish `200`, retry de finish `200`, cancel depois de
 - [~] Fase 05 — API: administração (implementação core feita: admin users/settings/logs/stats/ledger básicos; faltam testes Phase 5 completos, seeders finais e atualização completa de docs/contrato/modelo/decisões)
 - [x] Fase 06 — Frontend: base, autenticação e carteira
 - [~] Fase 07 — Frontend: histórico, ranking e torneios (implementação feita; limitações da API e QA manual pendentes)
-- [ ] Fase 08 — Frontend: painel de administração
+- [~] Fase 08 — Frontend: painel de administração (implementação feita; gaps da API e QA manual pendentes)
 - [ ] Fase 09 — Regras hardcoded das Damas portuguesas
 - [ ] Fase 10 — WebSockets: jogo casual
 - [ ] Fase 11 — WebSockets: ranked e integração com a API

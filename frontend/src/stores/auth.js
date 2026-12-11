@@ -6,6 +6,7 @@ import { useGamesStore } from './games'
 import { useLeaderboardStore } from './leaderboard'
 import { useTournamentsStore } from './tournaments'
 import { useWalletStore } from './wallet'
+import { useAdminStore } from './admin'
 
 export const useAuthStore = defineStore('auth', () => {
   const apiStore = useAPIStore()
@@ -14,8 +15,10 @@ export const useAuthStore = defineStore('auth', () => {
   const leaderboardStore = useLeaderboardStore()
   const tournamentsStore = useTournamentsStore()
   const walletStore = useWalletStore()
+  const adminStore = useAdminStore()
   const currentUser = ref(undefined)
   const isLoggedIn = computed(() => currentUser.value !== undefined)
+  const isAdmin = computed(() => currentUser.value?.role === 'A')
   const currentUserID = computed(() => currentUser.value?.id)
 
   const clearUserData = () => {
@@ -23,6 +26,7 @@ export const useAuthStore = defineStore('auth', () => {
     leaderboardStore.clearUserPosition()
     tournamentsStore.clearUserData()
     walletStore.clearUserData()
+    adminStore.clearAdminData()
   }
 
   const reloadLocalToken = () => {
@@ -80,6 +84,7 @@ export const useAuthStore = defineStore('auth', () => {
   return {
     currentUser,
     isLoggedIn,
+    isAdmin,
     currentUserID,
     reloadLocalToken,
     loadCurrentUser,

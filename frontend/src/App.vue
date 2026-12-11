@@ -22,6 +22,11 @@
             <RouterLink :to="{ name: 'history' }">Histórico</RouterLink>
           </NavigationMenuLink>
         </NavigationMenuItem>
+        <NavigationMenuItem v-if="authStore.isAdmin">
+          <NavigationMenuLink as-child>
+            <RouterLink :to="{ name: 'admin-dashboard' }">Administração</RouterLink>
+          </NavigationMenuLink>
+        </NavigationMenuItem>
         <NavigationMenuItem v-if="authStore.isLoggedIn">
           <NavigationMenuLink as-child>
             <RouterLink :to="{ name: 'wallet' }">Carteira</RouterLink>

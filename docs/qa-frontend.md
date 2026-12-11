@@ -120,3 +120,95 @@ e Terminados, mas não criam um torneio Cancelado nem quadros iniciados de 4, 8
 e 16 jogadores. O torneio Em curso tem quatro jogadores, mas ainda não tem
 quadro; o torneio Terminado não tem participantes nem quadro. Preparar dados
 adequados de quadro/cancelamento antes de marcar essas verificações como concluídas.
+
+## Fase 8 — Administração
+
+Usar a conta de administrador indicada em `README.md`. Não deixar a sessão do
+administrador aberta ao terminar os testes.
+
+### Acesso e navegação
+
+- [ ] Sem sessão, abrir cada rota `/admin`, `/admin/users`,
+  `/admin/users/{id}`, `/admin/tournaments`, `/admin/tournaments/new`,
+  `/admin/tournaments/{id}/edit`, `/admin/settings`, `/admin/ledger` e
+  `/admin/logs`; confirmar redirecionamento para login e retorno à rota pedida.
+- [ ] Como jogador normal, abrir as mesmas rotas; confirmar redirecionamento
+  para acesso negado e ausência de qualquer conteúdo administrativo antes do
+  redirecionamento.
+- [ ] Como administrador, abrir todas as rotas e confirmar a navegação lateral,
+  breadcrumbs, realce da secção ativa e menu móvel.
+- [ ] Confirmar que «Administração» só aparece na navegação para administradores.
+
+### Painel e utilizadores
+
+- [ ] No painel, testar os períodos de 7, 30 e 90 dias e um intervalo
+  personalizado; recarregar e partilhar a URL para confirmar a query.
+- [ ] Confirmar totais, estados sem dados/erro, atualizar, classificação,
+  vitórias, tipos de jogo e estados dos torneios; confirmar que o painel não
+  apresenta séries diárias nem contagens de estados de jogo que a API não fornece.
+- [ ] Em utilizadores, testar pesquisa, filtros de papel/estado/eliminado,
+  classificação, datas, ordenação, paginação e restauração dos filtros pela URL.
+- [ ] Criar um utilizador com dados válidos e testar erros por campo e email ou
+  alcunha duplicados. A API atual não atribui o papel enviado na criação.
+- [ ] Bloquear outro utilizador com motivo obrigatório; confirmar revogação de
+  sessão e que a conta bloqueada perde acesso nas próximas chamadas autenticadas.
+- [ ] Desbloquear, alterar papel, eliminar e restaurar uma conta; confirmar o
+  diálogo de confirmação, o estado atualizado e a manutenção do histórico após
+  eliminação lógica.
+- [ ] Tentar bloquear/eliminar/demover o próprio administrador e o último
+  administrador ativo; confirmar que a interface impede a ação e que a API
+  também a rejeita.
+- [ ] Tentar eliminar um utilizador com jogo em curso e outro inscrito num
+  torneio ativo; confirmar a mensagem da API e que a conta não é eliminada.
+- [ ] Abrir o detalhe de uma conta bloqueada e de uma eliminada; confirmar
+  motivo, autor e data do bloqueio, saldo, estatísticas, nota interna,
+  movimentos e jogos recentes.
+
+### Torneios e definições
+
+- [ ] Criar torneios de 4, 8 e 16 participantes; testar soma de prémios diferente
+  de 100%, valores inválidos, data passada e esquema válido; confirmar
+  pré-visualização da bolsa e montantes.
+- [ ] Editar um torneio aberto; confirmar que um torneio iniciado não pode ser
+  editado.
+- [ ] Tentar iniciar com lugares por preencher; confirmar ação desativada e
+  explicação. Preencher o torneio de teste e confirmar o início e o quadro.
+- [ ] Cancelar um torneio aberto com participantes; confirmar a indicação de
+  reembolso e verificar o reembolso efetivo.
+- [ ] Alterar definições válidas e inválidas; confirmar limites, erro por campo,
+  resumo antigo → novo, diálogo de confirmação e opção para descartar.
+- [ ] Depois de guardar definições, confirmar que nome/símbolo da moeda, câmbio
+  e taxa competitiva atualizam nas páginas que os usam; confirmar que a comissão
+  fixa é apenas de leitura.
+
+### Livro-razão e auditoria
+
+- [ ] Filtrar o livro-razão por tipo, estado, utilizador, jogo, torneio,
+  intervalo de datas e montante; confirmar totais e paginação.
+- [ ] Exportar CSV com filtros e abrir no Excel; confirmar acentos e período no
+  nome. A API atual exporta todas as linhas e ignora os filtros.
+- [ ] Executar reconciliação com dados coerentes e confirmar estado OK e hora da
+  verificação; testar também uma inconsistência preparada em ambiente de teste
+  e confirmar ligação ao utilizador.
+- [ ] Abrir o detalhe de uma transação e seguir ligações para utilizador, jogo
+  ou torneio; confirmar que as referências de pagamento aparecem mascaradas.
+- [ ] Confirmar que o registo de auditoria mostra ações de utilizadores e
+  definições com descrições pt-PT e detalhes anterior → novo, sem controlos de
+  edição ou eliminação.
+- [ ] Confirmar estados vazios e erros nas páginas administrativas.
+
+### Responsividade e acessibilidade
+
+- [ ] Em ecrã móvel, abrir/fechar a navegação lateral e utilizar formulários,
+  tabelas/cartões, confirmações e paginação sem deslocamento horizontal da página.
+- [ ] Verificar títulos/descrições dos gráficos, valores legíveis sem hover,
+  navegação por teclado, foco visível e estados de carregamento.
+
+**Limitações conhecidas da API (não corrigidas nesta fase):** o endpoint de
+estatísticas não fornece séries diárias nem detalhes de torneios; a exportação
+CSV ignora os filtros; a criação administrativa de utilizadores não aceita
+`role`; a API de torneios não regista ações administrativas em `admin_logs` e
+o significado das percentagens do esquema de prémios diverge entre validação e
+pagamento. A reconciliação não inclui timestamp no payload e o detalhe do
+bloqueio devolve o ID do administrador, não o respetivo nome. Validar estes
+comportamentos com a API antes de fechar a fase.

@@ -21,6 +21,22 @@ const router = createRouter({
     { path: '/games/:id', name: 'game-detail', component: () => import('@/pages/games/GameDetailPage.vue'), meta: { title: 'Jogo' } },
     { path: '/profile', name: 'profile', component: () => import('@/pages/profile/ProfilePage.vue'), meta: { requiresAuth: true, title: 'Perfil' } },
     { path: '/forbidden', name: 'forbidden', component: () => import('@/pages/errors/ForbiddenPage.vue'), meta: { title: 'Acesso negado' } },
+    {
+      path: '/admin',
+      component: () => import('@/layouts/AdminLayout.vue'),
+      meta: { requiresAuth: true, requiresRole: 'admin' },
+      children: [
+        { path: '', name: 'admin-dashboard', component: () => import('@/pages/admin/AdminDashboardPage.vue'), meta: { title: 'Administração' } },
+        { path: 'users', name: 'admin-users', component: () => import('@/pages/admin/AdminUsersPage.vue'), meta: { title: 'Utilizadores' } },
+        { path: 'users/:id', name: 'admin-user-detail', component: () => import('@/pages/admin/AdminUserDetailPage.vue'), meta: { title: 'Detalhe do utilizador' } },
+        { path: 'tournaments', name: 'admin-tournaments', component: () => import('@/pages/admin/AdminTournamentsPage.vue'), meta: { title: 'Torneios' } },
+        { path: 'tournaments/new', name: 'admin-tournament-create', component: () => import('@/pages/admin/AdminTournamentFormPage.vue'), meta: { title: 'Criar torneio' } },
+        { path: 'tournaments/:id/edit', name: 'admin-tournament-edit', component: () => import('@/pages/admin/AdminTournamentFormPage.vue'), meta: { title: 'Editar torneio' } },
+        { path: 'settings', name: 'admin-settings', component: () => import('@/pages/admin/AdminSettingsPage.vue'), meta: { title: 'Definições' } },
+        { path: 'ledger', name: 'admin-ledger', component: () => import('@/pages/admin/AdminLedgerPage.vue'), meta: { title: 'Livro-razão' } },
+        { path: 'logs', name: 'admin-logs', component: () => import('@/pages/admin/AdminLogsPage.vue'), meta: { title: 'Registo de auditoria' } },
+      ],
+    },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/pages/errors/NotFoundPage.vue'), meta: { title: 'Página não encontrada' } },
   ],
 })
@@ -39,6 +55,10 @@ router.beforeEach(async (to) => {
   if (to.meta.requiresAuth && !authStore.isLoggedIn) {
     toast.error('É necessário iniciar sessão para aceder a esta página.')
     return { name: 'login', query: { redirect: to.fullPath } }
+  }
+
+  if (to.meta.requiresRole === 'admin' && !authStore.isAdmin) {
+    return { name: 'forbidden' }
   }
 
   document.title = to.meta?.title ? `${to.meta.title} · Checkers` : 'Checkers'
