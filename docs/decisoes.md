@@ -67,7 +67,7 @@ Os valores por defeito vêm de `.agents/skills/checkers-phase-workflow/reference
 | D-27 | Anónimos | Identidade temporária `guest-<id>`; só casual, bot e espetar | Requisito do enunciado; ranked e torneios exigem conta. |
 | D-28 | Credencial servidor-a-servidor | `SERVICE_TOKEN` em variável de ambiente, igual na API e no WebSocket, enviado em `X-Service-Token` | Os endpoints internos nunca ficam expostos ao frontend. |
 | D-29 | WebSocket → API | HTTP JSON com `X-Service-Token`; fecho de jogo com chave de idempotência, retries com backoff exponencial e fila de reenvio | Garante que dinheiro e rank só mudam na API e que um retry não duplica efeitos. |
-| D-30 | Autoridade do jogo | O servidor WebSocket valida cada jogada com o motor e propaga o estado; o cliente só envia a intenção | Impede batotas e mantém jogadores e espectadores sincronizados. |
+| D-30 | Autoridade do jogo | O servidor WebSocket aplica as regras a cada jogada e propaga o estado; o cliente só envia a intenção | Impede batotas e mantém jogadores e espectadores sincronizados. |
 
 ## Infraestrutura e portas
 
@@ -155,3 +155,58 @@ só acontece com `201`.
 | D-61 | Locale tcnico | APP_LOCALE=pt_PT, APP_FALLBACK_LOCALE=pt_PT, APP_FAKER_LOCALE=pt_PT; ficheiros lang/pt_PT/* e lang/pt_PT.json | Mensagens de framework (validao, auth, paginao, erros JSON) em pt-PT; Carbon/Faker validados no ambiente de desenvolvimento. |
 | D-62 | Nome da moeda virtual | **Coins** (singular **1 Coin**), smbolo/nome de apresentao Coins; sem abreviatura "DC" | Remove a ambiguidade com "dama" (pea promovida) e simplifica a leitura; valores continuam inteiros. |
 | D-63 | Formatos de apresentao | Datas/nmeros com Intl pt-PT (dd/mm/aaaa, 24 h); euros como 9,00 ; montantes como 90 Coins | Formatao consistente com pt-PT sem dependncias extra; timestamps guardados em UTC. |
+
+## Decisões da Fase 9 (regras do jogo)
+
+| ID | Decisão | Valor | Justificação |
+|---|---|---|---|
+| D-64 | Localização das regras | Hardcoded em `websockets/state/game.js`, com as funções puras de tabuleiro e procura de jogadas em `websockets/state/checkers.js` | Estilo Lab 05: funções simples sobre um game object mutável. Não há pacote partilhado, motor separado nem regrasets configuráveis. |
+| D-65 | Captura máxima | Filtrar primeiro pelo número de peças e depois pelo número de damas; recusar sequências não maximais com `maximum_capture_required` | Cumpre a regra 7 e dá ao cliente um código estável em vez de texto. |
+| D-66 | Regra das 20 jogadas | 40 meios-movimentos (20 jogadas de cada jogador) sem peão nem captura; `quietPlies` reinicia em qualquer peão ou captura | Interpretação do enunciado; confirmar a redação quando o PDF oficial estiver disponível. |
+| D-67 | Regra das 12 jogadas | Exatamente 3 damas contra 1 dama; 12 movimentos do lado forte; sem exigir a diagonal principal | Simplificação documentada em `docs/regras-do-jogo.md`; reduz complexidade sem alterar o essencial do jogo. |
+| D-68 | Empate por acordo | Fora das regras. `canOfferDraw(game)` só verifica se ambos já jogaram e o jogo continua; a política fica no servidor | Deixa a decisão de produto para a Fase 10 sem contaminar as regras. |
+| D-69 | Regras no cliente | Nenhuma. O frontend filtra os `path` legais recebidos no snapshot por prefixo e inverte o tabuleiro na perspetiva das negras | Evita duplicar regras e divergências entre cliente e servidor. |
+
+Nota: a correção da Fase 9 removeu o pacote partilhado. A regra de negócio
+mantém-se: uma única regraset hardcoded no servidor WebSocket, sem variantes
+configuráveis.
+
+## Decisões da Fase 10 (jogo casual em tempo real)
+
+| ID | Decisão | Valor | Justificação |
+|---|---|---|---|
+| D-70 | Identidade no WebSocket | Token Sanctum validado em `GET /api/internal/auth/verify`; sem token, convidado com `guestKey` gerada pelo servidor e guardada em `sessionStorage` | O cliente nunca escolhe id, alcunha ou papel; a chave permite retomar o lugar após reload. |
+| D-71 | Várias ligações da mesma identidade | Chaves internas `u:<id>` e `g:<guestKey>` com um conjunto de sockets; só a última ligação a sair conta como desconexão | Suporta vários separadores e evita marcar o jogador como ausente quando fecha um deles. |
+| D-72 | Identificador de jogo e sala | `crypto.randomUUID()`; sala `game-<id>` | Evita colisões e separa jogos de forma legível no adaptador Socket.IO. |
+| D-73 | Relógio | Autoridade no servidor, um temporizador por jogo, tempo monotónico; só desconta o lado a jogar; começa no `join-game` | O cliente apenas anima com `serverNow`; não pode alterar tempos nem provocar timeouts. |
+| D-74 | Jogadas legais | `legalMoves` só no snapshot de quem está a jogar | Reduz informação privilegiada e impede que o adversário antecipe caminhos. |
+| D-75 | Empate por acordo | Política predefinida `fpd`: máximo 8 peças e pelo menos uma dama de cada lado; `DRAW_AGREEMENT_POLICY=free` remove a restrição | Evita empates imediatos em posições iniciais; a regra de produto fica fora de `state/game.js`. |
+| D-76 | Abandono | Período de graça configurável; se o adversário também estiver desligado, empate com `winner: null` | Distingue saída temporária de abandono e não inventa um vencedor quando ambos saíram. |
+| D-77 | Persistência casual | Best-effort, só quando há pelo menos um jogador registado; retries assíncronos nunca bloqueiam a partida | A jogabilidade não depende da API; jogos entre convidados não entram no histórico. |
+| D-78 | Gaps de persistência | Não gravar vencedor convidado contra registado nem fim sem vencedor fora dos motivos de empate; registar aviso no log | A API actual exige `winner_id` de um participante e motivos de empate conhecidos; alterar a API fica para uma fase posterior. |
+| D-79 | Rotas do frontend | `/games/lobby` (lobby), `/games/:id` (jogo ao vivo) e `/games/history/:id` (detalhe persistido) | Separa o jogo em memória do histórico da API e mantém o nome `game-detail` para os links existentes. |
+| D-80 | Interacção do tabuleiro | O cliente envia apenas `path`; selecciona e encadeia casas filtrando os `path` de `legalMoves` por prefixo | Cumpre a autoridade do servidor sem duplicar regras; capturas múltiplas são guiadas pelos caminhos recebidos. |
+
+## Fase 11 â€” competitivo, matchmaking e liquidaÃ§Ã£o
+
+- D-81: A entrada ranked Ã© validada no servidor WebSocket com GET /api/internal/auth/verify (token guardado na sessÃ£o do socket) para obter rank/saldo/bloqueio actuais; a cobranÃ§a real acontece apenas no POST /api/internal/games da API.
+- D-82: O emparelhamento Ã© puro (services/matchmaking.js): primeiro par compatÃ­vel por menor diferenÃ§a de rank, desempate por maior tempo de espera; janela = MATCH_RANK_WINDOW + floor(waited/matchWindowStepSeconds)*MATCH_WINDOW_STEP.
+- D-83: O jogo ranked Ã© criado em memÃ³ria como starting e sÃ³ passa a playing depois de a API confirmar o POST /internal/games. O journal.json Ã© escrito (atÃ³mico) antes da chamada de criaÃ§Ã£o.
+- D-84: Falha definitiva de criaÃ§Ã£o (4xx, exceto 408/429) nÃ£o cobra (transacÃ§Ã£o atÃ³mica na API); o lado com saldo insuficiente (422) recebe erro e o outro volta Ã  fila com joinedAt preservado.
+- D-85: Falha ambÃ­gua de criaÃ§Ã£o (timeout/5xx/rede) tenta POST /internal/games/{uuid}/cancel com o mesmo UUID; se nÃ£o confirmar, enfileira cancelamento durÃ¡vel no outbox e notifica ambos com anked_unavailable.
+- D-86: outbox.json guarda finish/cancel durÃ¡veis (temp+rename). Worker com backoff exponencial limitado por API_RETRY_MAX_BACKOFF_SECONDS. 404/409 em cancel sÃ£o sucesso; 404/409/422 em finish vÃ£o para dead-letter com log.
+- D-87: journal.json regista jogos ranked em curso; no arranque cada entrada gera cancel server_restart no outbox (refund/limpeza idempotente) e Ã© removida.
+- D-88: game-over ranked inclui settlement:'pending'; game-settled/wallet-updated sÃ£o emitidos por jogador quando a API confirma o finish.
+- D-89: is_public:true nos jogos ranked para compatibilidade futura com espectadores (Fase 12). Jogos ranked nÃ£o aparecem no lobby casual.
+- D-90: Gap API â€” abandono bilateral sem vencedor nÃ£o tem end_reason aceite pela API. Workaround: finish ranked envia draw_agreed com winner_id:null para reembolso, mantendo bandoned em memÃ³ria/UI. Requer normalizaÃ§Ã£o futura na API.
+- D-91: GET /api/settings/public jÃ¡ expÃµe anked_entry_fee (e outros campos); o contrato de exemplo em docs/contrato-api.md estÃ¡ desactualizado (gap documental, sem alteraÃ§Ã£o de rota).
+
+
+## Fase 12 — Espectadores
+
+- D-92: Jogos casuais são públicos por defeito; criador pode marcar privado na criação (`isPublic:false`). Jogos privados não são listados nem assistíveis e devolvem `game_not_found` para não revelar existência.
+- D-93: Espectadores usam sala separada `game-<id>-spectators`; jogadores permanecem em `game-<id>`. Dados pessoais (legalMoves, draw-offered/declined, game-settled, wallet-updated, settlementInfo pessoal) só vão para sala de jogadores/sockets de jogador.
+- D-94: Contagem de espectadores é por identidade (múltiplos separadores contam 1), mas sockets são rastreados para cleanup correto. Limites por defeito: 100 por jogo, 3 jogos por identidade.
+- D-95: `live-games` e `spectators-update` são throttled (máx. 1/s). Lista inclui apenas jogos públicos em `playing` (ranked sempre público), ordenada por espectadores desc e início mais recente.
+- D-96: Jogos terminados permanecem assistíveis enquanto estão na janela de retenção em memória (5 min). Depois disso `watch-game` devolve `game_not_found` e o frontend encaminha para detalhe público da API.
+- D-97: Sem chat/replay/bot/tournaments nesta fase; payload/lista são genéricos (`type`, campos públicos) para reutilizar em jogos de torneio (Fase 14).

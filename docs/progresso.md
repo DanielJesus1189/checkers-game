@@ -94,7 +94,7 @@ criação ranked `201`, finish `200`, retry de finish `200`, cancel depois de
 - [x] Controllers de utilizadores separados entre perfil e administração; autorização com `#[Authorize]`.
 - [x] Upload de foto, armazenamento em disco public, rotas `users/me`, `files/userphoto` e `users/{user}/photo-url`.
 - [x] Frontend com `appSettings`, sessionStorage, perfil, photo_url e menus Lab 06.
-- [x] WebSocket com dotenv, `API_BASE_URL`, axios em `api/auth.js` e join com ack opcional.
+- [x] WebSocket com dotenv, `API_BASE_URL`, axios em `api/auth.js` e join com ack opcional. (Substituído na Fase 10: `fetch` nativo, `services/apiClient.js`, `join` com `token`/`guestKey`.)
 - [x] Contratos, modelo de dados e referências de skills atualizados.
 
 ## Fase 06 — Frontend: base, autenticação e carteira
@@ -140,12 +140,44 @@ criação ranked `201`, finish `200`, retry de finish `200`, cancel depois de
 - [~] Séries diárias, exportação CSV filtrada, papel na criação e logs de torneios dependem de gaps da API.
 - [~] Inconsistência entre validação e pagamento das percentagens de prémios; registada em `docs/qa-frontend.md`.
 
+## Fase 09 — Regras hardcoded do jogo
+
+Correção aplicada: as regras deixaram de ser um pacote partilhado e passaram
+para o estado do servidor WebSocket, em estilo Lab 05.
+
+- [x] Regras em `websockets/state/game.js`; tabuleiro e procura de jogadas em `websockets/state/checkers.js`
+- [x] Game object mutável com `createGame`, `joinGame` e `getGames`
+- [x] Tabuleiro 1-32, coordenadas, posição inicial e 7 jogadas iniciais
+- [x] Movimentos de peão e dama, captura obrigatória e capturas múltiplas
+- [x] Máximo de peças e depois máximo de damas; códigos `capture_mandatory` e `maximum_capture_required`
+- [x] Promoção, vitória por captura/bloqueio e estados terminais
+- [x] Repetição tripla, regra das 20 jogadas e regra das 12 jogadas simplificada
+- [x] `createBoard`, `getLegalMoves`, `playMove` e `canOfferDraw`
+- [x] Testes `node:test`: 46 testes das regras em `websockets/state/game.test.js`, mais o teste de conexão
+- [x] `docs/regras-do-jogo.md` actualizado e pacote `packages/` removido
+- [x] Skills actualizadas para as regras hardcoded
+- [x] Integração com os eventos do servidor WebSocket (Fase 10)
+
+## Fase 10 — WebSockets: jogo casual
+
+- [x] Identidade resolvida no servidor: Sanctum via API interna; bloqueados recusados; convidados com `guestKey` gerada pelo servidor e guardada em `sessionStorage`
+- [x] Várias ligações da mesma identidade (separadores) e reconexão com período de graça configurável
+- [x] Lobby público de jogos em espera (`get-games`, `create-game`, `cancel-game`, `join-game`)
+- [x] Jogo casual com cores, turnos, tabuleiro e relógio autoritativos no servidor
+- [x] Eventos `make-move`, `resign`, `offer-draw`, `accept-draw`, `decline-draw` e `rejoin-game`
+- [x] Snapshot `game-change` com `legalMoves` apenas para quem joga; `game-over` com cor vencedora e motivo
+- [x] Relógio por jogador, timeout, abandono, empates (acordo, repetição, 20 jogadas, 12 jogadas) e retenção temporária do resultado
+- [x] Persistência best-effort de jogos com pelo menos um jogador registado; jogos entre convidados não são gravados
+- [x] Frontend: rota de lobby, página de jogo ao vivo, tabuleiro interactivo, relógios, desistência e propostas de empate
+- [x] Testes de integração Socket.IO com API simulada: 60 testes `node:test` no total
+- [x] `docs/contrato-eventos.md` actualizado com eventos, snapshot, erros, relógio e persistência
+- [ ] QA manual no browser dos fluxos casual, reconexão e dois separadores
+
 ## Fases seguintes
 
 **Estado parcial pós-migração**
 
-- [~] Fase 10 — WebSockets: estrutura, ligação, join validado, lobby pattern
-  e handlers thin estão preparados; falta o lobby real e o motor.
+- [x] Fase 10 — WebSockets: jogo casual (implementação concluída; QA manual pendente)
 
 - [x] Fase 01 — API: autenticação e utilizadores
 - [x] Fase 02 — API: carteira e pagamentos
@@ -155,8 +187,8 @@ criação ranked `201`, finish `200`, retry de finish `200`, cancel depois de
 - [x] Fase 06 — Frontend: base, autenticação e carteira
 - [~] Fase 07 — Frontend: histórico, ranking e torneios (implementação feita; limitações da API e QA manual pendentes)
 - [~] Fase 08 — Frontend: painel de administração (implementação feita; gaps da API e QA manual pendentes)
-- [ ] Fase 09 — Regras hardcoded das Damas portuguesas
-- [ ] Fase 10 — WebSockets: jogo casual
+- [x] Fase 09 — Regras hardcoded das Damas portuguesas
+- [x] Fase 10 — WebSockets: jogo casual
 - [ ] Fase 11 — WebSockets: ranked e integração com a API
 - [ ] Fase 12 — Espectadores
 - [ ] Fase 13 — Jogo contra bot
@@ -173,3 +205,32 @@ criação ranked `201`, finish `200`, retry de finish `200`, cancel depois de
 - [x] README documenta o arranque com `composer run dev` e `npm run dev` nos outros serviços.
 - [x] Testes da API (171), lint e testes do WebSocket; ESLint sem correção automática, Oxlint e build do frontend.
 - [~] QA no browser: home e torneios públicos verificados; falta percorrer autenticação, carteira, histórico, ranking, fluxos de torneio e layouts móveis.
+
+### Fase 11 â€” Jogos competitivos
+- Estado: implementada (base)
+- Data: 2026-12-14
+- Notas:
+  - Matchmaking ranked no WebSocket (anked-queue/anked-cancel) com janela de rank progressiva e validaÃ§Ã£o de token/saldo/bloqueio na API.
+  - InÃ­cio ranked sÃ³ apÃ³s POST /api/internal/games confirmado; journal durÃ¡vel antes do create; cores aleatÃ³rias; is_public:true.
+  - LiquidaÃ§Ã£o durÃ¡vel com outbox.json + worker de retry; game-over com settlement:pending; game-settled/wallet-updated apÃ³s confirmaÃ§Ã£o API.
+  - RecuperaÃ§Ã£o de crash: journal reencaminha para cancel server_restart; outbox reprocessado.
+  - Frontend: pÃ¡gina /games/ranked (auth), navbar â€œCompetitivoâ€, badges de entrada/prÃ©mio/liquidaÃ§Ã£o, handlers de fila/settlement.
+  - Testes WS: matchmaking unitÃ¡rio + integraÃ§Ã£o ranked (queue/start/422/ambÃ­guo/finish settlement). Suite completa passa excepto 	est/connection.test.js isolado que depende da API real devolver 401 (ambiente sem API).
+- DecisÃµes: D-81 a D-91
+- PendÃªncias:
+  - Gap API: abandono bilateral sem vencedor nÃ£o Ã© representÃ¡vel (workaround draw_agreed no finish ranked).
+  - Gap documental: docs/contrato-api.md nÃ£o lista anked_entry_fee no exemplo de settings pÃºblicas (API jÃ¡ expÃµe).
+  - QA manual browser completa (dois browsers) e reconciliaÃ§Ã£o admin/ledger nÃ£o executadas neste ambiente.
+
+
+### Fase 12 — Espectadores
+- Estado: implementada (base)
+- Data: 2026-03-17
+- Notas:
+  - Backend: estado de espectadores em memória (por identidade+socket), sala `game-<id>-spectators`, eventos `get-live-games/stop-live-games/watch-game/unwatch-game`, `live-games` e `spectators-update` com throttle (<=1/s).
+  - Jogos casuais aceitam `isPublic` na criação (default true); privados não listados/assistíveis (`game_not_found`). Ranked sempre público.
+  - Snapshot espectador: sem `legalMoves`, sem `settlementInfo` pessoal/saldos; inclui `you.role='spectator'`, `spectators`, estado público.
+  - Frontend: `/games/live`, `/games/:id/watch`, link "Ao vivo" na navbar, toggle "Jogo público" no lobby, card "Jogos ao vivo" no lobby, contador de espectadores na página do jogador.
+  - Limites: `MAX_SPECTATORS_PER_GAME=100`, `MAX_WATCHING_PER_IDENTITY=3`.
+  - Testes WS existentes passam (69/70; 1 falha conhecida de ambiente em connection.test.js). Lint WS ok. Lint/build frontend ok.
+  - QA manual browser pendente (3 browsers/guest).

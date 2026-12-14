@@ -17,8 +17,10 @@ a pasta `base/` é temporária e deve ser removida depois da migração.
 - `websockets/`: Node >= 22.18, Socket.IO 4.8, ES modules.
 - `frontend/`: Vue 3.5, Vite 8, Pinia 4, Vue Router 5, Tailwind 4,
   shadcn-vue, vue-sonner e JavaScript.
-- O WebSocket implementa a única regraset de Damas portuguesas directamente;
-  não criar um motor partilhado nem regrasets configuráveis.
+- As regras de Damas portuguesas estão hardcoded em
+  `websockets/state/game.js` (com o auxiliar puro `websockets/state/checkers.js`);
+  o servidor WebSocket é a autoridade e não há pacote partilhado nem regrasets
+  configuráveis.
 - `docs/`: decisões, contratos e progresso.
 
 ## Skills
@@ -39,8 +41,9 @@ a pasta `base/` é temporária e deve ser removida depois da migração.
 - O servidor WebSocket é autoridade sobre o estado do jogo.
 - Dinheiro e rank só mudam na API em transações atómicas e idempotentes.
 - Não implementar fases futuras enquanto uma fase não estiver fechada.
-- O servidor WebSocket é a autoridade da única regraset hardcoded; o frontend
-  consome o estado e os eventos do servidor, sem pacote de regras partilhado.
+- O servidor WebSocket é a autoridade da única regraset hardcoded em
+  `websockets/state/game.js`; o frontend consome o estado e os eventos do
+  servidor, sem implementar regras.
 - Actualizar `docs/contrato-api.md` e `docs/contrato-eventos.md` sempre que
   rotas ou eventos mudarem.
 - Idioma da aplicação: **Português (Portugal, pt-PT)**. Texto visível ao

@@ -18,7 +18,12 @@ const router = createRouter({
     { path: '/my-tournaments', name: 'my-tournaments', component: () => import('@/pages/tournaments/MyTournamentsPage.vue'), meta: { requiresAuth: true, title: 'Os meus torneios' } },
     { path: '/wallet', name: 'wallet', component: () => import('@/pages/wallet/WalletPage.vue'), meta: { requiresAuth: true, title: 'Carteira' } },
     { path: '/history', name: 'history', component: () => import('@/pages/history/HistoryPage.vue'), meta: { requiresAuth: true, title: 'Histórico' } },
-    { path: '/games/:id', name: 'game-detail', component: () => import('@/pages/games/GameDetailPage.vue'), meta: { title: 'Jogo' } },
+    { path: '/games/lobby', name: 'game-lobby', component: () => import('@/pages/games/GameLobbyPage.vue'), meta: { title: 'Jogar' } },
+    { path: '/games/ranked', name: 'ranked-queue', component: () => import('@/pages/games/RankedQueuePage.vue'), meta: { requiresAuth: true, title: 'Competitivo' } },
+    { path: '/games/live', name: 'live-games', component: () => import('@/pages/games/LiveGamesPage.vue'), meta: { title: 'Ao vivo' } },
+    { path: '/games/:id/watch', name: 'watch-game', component: () => import('@/pages/games/WatchGamePage.vue'), meta: { title: 'Assistir' } },
+    { path: '/games/history/:id', name: 'game-detail', component: () => import('@/pages/games/GameDetailPage.vue'), meta: { title: 'Jogo' } },
+    { path: '/games/:id', name: 'live-game', component: () => import('@/pages/games/LiveGamePage.vue'), meta: { title: 'Jogo casual' } },
     { path: '/profile', name: 'profile', component: () => import('@/pages/profile/ProfilePage.vue'), meta: { requiresAuth: true, title: 'Perfil' } },
     { path: '/forbidden', name: 'forbidden', component: () => import('@/pages/errors/ForbiddenPage.vue'), meta: { title: 'Acesso negado' } },
     {

@@ -27,17 +27,50 @@ description: "Frontend Vue 3.5/Vite 8/Pinia 4/Router 5/Tailwind 4/shadcn-vue/vue
 ## Socket.IO
 
 - URLs: `VITE_WS_BASE_URL`, `VITE_API_BASE_URL`, `VITE_WEB_BASE_URL`.
-- `socket` store mantém `joined`, `connected`, `emitJoin`, `emitLeave`,
-  `handleConnection`.
-- Em `connect`, emitir `join` com o Sanctum token; nunca enviar o utilizador.
-- No logout emitir `leave` e limpar a sessão.
-- Reagir a `auth-error`, `join-confirmed`, `games`, `game-change`,
-  `game-error` e `game-over`.
+- `socket` store mantém `joined`, `connected`, `identity`, `guestKey`,
+  `activeGameId`, `emitJoin`, `emitLeave`, `handleConnection`.
+- Em `connect`, emitir `join` com o Sanctum token (`localStorage.token`) e/ou a
+  `guestKey` de `sessionStorage`. Sem token, entra como convidado.
+- Guardar a `guestKey` devolvida em `joined` sob `checkers.guestKey`; reenviá-la
+  em reloads para retomar o lugar.
+- No logout emitir `leave`, limpar a sessão e voltar a entrar como convidado.
+- Reagir a `joined`, `auth-error`, `games`, `game-change`, `game-error`,
+  `game-over`, `draw-offered`, `draw-declined`, `player-disconnected` e
+  `player-reconnected`.
 
 ## Jogo
 
 O frontend apresenta o estado e envia comandos ao WebSocket; não importa nem
-implementa regras de jogo. O servidor aplica a única regraset hardcoded.
+implementa regras de jogo. O servidor aplica a única regraset hardcoded em
+`websockets/state/game.js`.
+
+- Realçar os destinos de uma peça filtrando os `path` das jogadas legais
+  recebidas no snapshot do servidor pelo prefixo `[origem]`.
+- Guiar capturas passo a passo filtrando os mesmos `path` pelo prefixo já
+  escolhido (`[origem, ...aterragens]`); só no fim se envia o `path` completo.
+- O cliente não calcula jogadas, capturas, promoções nem fins de jogo.
+- Para a perspetiva das negras, inverter o tabuleiro na apresentação
+  (`lib/board.js`), sem alterar a numeração 1-32 nem o estado do servidor.
+- Apresentar em pt-PT as mensagens correspondentes aos códigos de erro
+  devolvidos pelo servidor.
+
+## Fase 10 — jogo casual em tempo real
+
+- Rotas: `/games/lobby` (`game-lobby`), `/games/:id` (`live-game`) e
+  `/games/history/:id` (`game-detail`, detalhe persistido da API).
+- Páginas: `pages/games/GameLobbyPage.vue` e `pages/games/LiveGamePage.vue`;
+  tabuleiro em `components/games/CheckersBoard.vue`.
+- O lobby usa `get-games`, `create-game`, `cancel-game`, `join-game`; ao entrar
+  num jogo a rota passa para `live-game`.
+- A página ao vivo pede `rejoin-game` no mount e quando `joined` fica verdadeiro;
+  liga listeners de `game-change`, `game-over`, `game-error`, empates e
+  desconexão, e remove-os no unmount.
+- O snapshot traz `players`, `board`, `turn`, `clocks`, `moveNumber`, `lastMove`,
+  `history`, `draw`, `result`, `you.color` e `legalMoves` só para quem joga.
+- O relógio apresenta-se com `serverNow` e anima localmente; o valor oficial é
+  sempre o do servidor.
+- Usar `ConfirmDialog` para desistir; `vue-sonner` para erros/avisos. Texto em
+  pt-PT via `lib/labels.js` e formatação em `lib/formatters.js`.
 
 ## Fase 7 — histórico, ranking e torneios
 
@@ -70,3 +103,11 @@ implementa regras de jogo. O servidor aplica a única regraset hardcoded.
 - Limitações conhecidas: estatísticas sem séries temporais, CSV sem aplicar
   filtros, criação sem papel, ausência de logs de torneios e divergência na
   validação/pagamento dos esquemas de prémios.
+
+
+## Fase 12 (espectadores)
+- Rotas públicas: `/games/live` (lista) e `/games/:id/watch` (assistir só leitura).
+- Store socket: `liveGames`, `watchingGameId`, `spectatorCounts`, `requestLiveGames/stopLiveGames/watchGame/unwatchGame`.
+- `LiveGamePage.vue` redireciona não-jogador para watch; `WatchGamePage.vue` redireciona jogador para play.
+- CheckersBoard em modo leitura: `disabled=true`, `legalMoves=[]`.
+- Fase 13: jogos bot aparecem como casual público; sem wallet/rank. Fase 14: torneios reutilizam live/watch.

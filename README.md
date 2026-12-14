@@ -17,13 +17,15 @@ api/ -> SQLite, Sanctum, regras económicas e dados persistentes
 - Node.js >= 22.18, Socket.IO 4.8, ES modules.
 - O servidor WebSocket é a autoridade do jogo.
 - Dinheiro e rank só são alterados pela API em transações atómicas e idempotentes.
-- A única regraset de Damas portuguesas será hardcoded no servidor WebSocket.
+- A única regraset de Damas portuguesas está hardcoded em
+  `websockets/state/game.js` e é aplicada pelo servidor WebSocket; não há
+  pacote partilhado nem regras no cliente.
 
 ## Estrutura
 
 ```text
 api/                  Laravel REST API
-websockets/           servidor Socket.IO
+websockets/           servidor Socket.IO e regras em state/game.js
 frontend/             SPA Vue
 docs/                 decisões, contratos e progresso
 .agents/skills/       instruções específicas do projeto
@@ -97,9 +99,11 @@ npm run dev
 - API: `.env.example` — `FRONTEND_URL`, `CHECKERS_GATEWAY_URL`,
   `CHECKERS_EXCHANGE_RATE`, `CHECKERS_FEE_PERCENT`, `SERVICE_TOKEN`,
   `DB_JOURNAL_MODE=WAL`.
-- WebSocket: `.env.example` — `PORT=3001`, `API_BASE_URL` (inclui `/api`),
-  `CORS_ORIGIN`,
-  `SERVICE_TOKEN`.
+- WebSocket: `.env.example` — `PORT=3001`, `API_URL` (inclui `/api`);
+  `CORS_ORIGIN`; `SERVICE_TOKEN`; opcionais `GAME_CLOCK_SECONDS`,
+  `RECONNECT_GRACE_SECONDS`, `DRAW_AGREEMENT_POLICY`, `DRAW_OFFER_COOLDOWN_MS`,
+  `RESULT_RETENTION_MS`, `PERSISTENCE_ATTEMPTS`, `PERSISTENCE_RETRY_DELAY_MS`,
+  `API_TIMEOUT_MS`. `API_BASE_URL` continua aceite como alternativa.
 - Frontend: `.env.example` — `VITE_API_BASE_URL` (inclui `/api`),
   `VITE_WS_BASE_URL`, `VITE_WEB_BASE_URL`.
 

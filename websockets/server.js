@@ -1,31 +1,88 @@
 import { Server } from 'socket.io'
+
+import { config, configure } from './services/config.js'
+import { stopSettingsRefresh } from './services/settings.js'
+import { setTimeoutHandler } from './state/game.js'
 import { handleConnectionEvents } from './events/connection.js'
-import { handleGameEvents } from './events/game.js'
+import {
+    handleGameEvents,
+    handleGameTimeout,
+    shutdownGameState,
+} from './events/game.js'
+import { handleRankedEvents, shutdownRankedState, startRanked } from './events/ranked.js'
 
 export const server = {
     io: null,
 }
 
-const parseOrigins = (value) =>
-    String(value)
-        .split(',')
-        .map((origin) => origin.trim())
-        .filter(Boolean)
+/**
+ * Apply the subset of runtime options the tests and the entrypoint may override.
+ * Undefined values keep the environment configuration.
+ */
+const applyOptions = (options) => {
+    configure({
+        corsOrigins: options.corsOrigin ?? options.corsOrigins,
+        gameClockSeconds: options.gameClockSeconds,
+        reconnectGraceSeconds: options.reconnectGraceSeconds,
+        drawPolicy: options.drawPolicy,
+        drawOfferCooldownMs: options.drawOfferCooldownMs,
+        resultRetentionMs: options.resultRetentionMs,
+        persistenceAttempts: options.persistenceAttempts,
+        persistenceRetryDelayMs: options.persistenceRetryDelayMs,
+        requestTimeoutMs: options.requestTimeoutMs,
+        rankedEnabled: options.rankedEnabled,
+        matchRankWindow: options.matchRankWindow,
+        matchWindowStep: options.matchWindowStep,
+        matchWindowStepSeconds: options.matchWindowStepSeconds,
+        queueTimeoutSeconds: options.queueTimeoutSeconds,
+        queueDisconnectGraceSeconds: options.queueDisconnectGraceSeconds,
+        matchTickMs: options.matchTickMs,
+        queueUpdateMs: options.queueUpdateMs,
+        stateDir: options.stateDir,
+        apiRetryMaxBackoffSeconds: options.apiRetryMaxBackoffSeconds,
+        rankedStartAttempts: options.rankedStartAttempts,
+    })
+}
 
-export const serverStart = (port, { corsOrigin = 'http://localhost:5173' } = {}) => {
-    server.io = new Server(port, {
+export const serverStart = (port, options = {}) => {
+    applyOptions(options)
+
+    const io = new Server(port, {
         cors: {
-            origin: parseOrigins(corsOrigin),
+            origin: config.corsOrigins,
             methods: ['GET', 'POST'],
         },
+        maxHttpBufferSize: 10_000,
     })
 
-    server.io.on('connection', (socket) => {
+    server.io = io
+    setTimeoutHandler((game) => handleGameTimeout(io, game))
+
+    io.on('connection', (socket) => {
         console.log('[Connection] New socket:', socket.id)
 
-        handleConnectionEvents(server.io, socket)
-        handleGameEvents(server.io, socket)
+        handleConnectionEvents(io, socket)
+        handleGameEvents(io, socket)
+        handleRankedEvents(io, socket)
     })
 
-    return server.io
+    void startRanked(io)
+
+    return io
+}
+
+/**
+ * Close the server and release every timer created by the game layer.
+ */
+export const serverStop = async () => {
+    stopSettingsRefresh()
+    setTimeoutHandler(null)
+    await shutdownRankedState()
+    shutdownGameState()
+
+    const io = server.io
+    server.io = null
+    if (!io) return
+
+    await new Promise((resolve) => io.close(resolve))
 }

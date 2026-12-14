@@ -43,8 +43,9 @@ componentes shadcn-vue/vue-sonner.
 ## Princípios
 
 1. `websockets/` valida jogadas e é autoridade do jogo.
-2. O WebSocket aplica uma única regraset hardcoded de Damas portuguesas; não
-   existe pacote de motor partilhado nem selecção de regrasets.
+2. O WebSocket aplica a única regraset hardcoded de Damas portuguesas em
+   `websockets/state/game.js`; não há pacote partilhado, motor separado nem
+   regrasets configuráveis.
 3. Dinheiro e rank só mudam na API, numa transação atómica e idempotente.
 4. Tokens Sanctum são validados no servidor por `GET /api/users/me`.
 5. Todo o valor configurável vive em `settings`, com fallback no ambiente/config.

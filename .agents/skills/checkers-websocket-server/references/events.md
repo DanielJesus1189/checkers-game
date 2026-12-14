@@ -1,46 +1,64 @@
 # Eventos Socket.IO
 
+Contrato detalhado em `docs/contrato-eventos.md`. Usar kebab-case e actualizar
+os dois ficheiros em simultâneo quando os eventos mudarem.
+
 ## Cliente → servidor
 
-- `join { token }`
+- `join { token?, guestKey? }`
 - `leave`
 - `get-games`
-- `create-game`
+- `create-game { color?, clockSeconds? }`
+- `cancel-game { gameId }`
 - `join-game { gameId }`
-- `leave-game { gameId }`
-- `move { gameId, path }`
+- `rejoin-game { gameId }`
+- `make-move { gameId, path }`
 - `resign { gameId }`
 - `offer-draw { gameId }`
 - `accept-draw { gameId }`
 - `decline-draw { gameId }`
-- `spectate-game { gameId }`
-- `rejoin-game { gameId }`
+
+Fases futuras (ainda não implementadas): `spectate-game`, fila ranked, bot e
+torneios.
 
 ## Servidor → cliente
 
-- `join-confirmed { id, name, nickname, rank }`
+- `joined { id, nickname, rank, isGuest, guestKey, activeGameId }`
 - `auth-error { code, message }`
-- `games { games }`
+- `games { games, activeGameId }`
 - `game-change { game }`
 - `game-error { code, message }`
-- `draw-offered { gameId, by }`
-- `game-over { gameId, winner, reason, rankChange?, prize? }`
+- `draw-offered { gameId, color }`
+- `draw-declined { gameId }`
+- `player-disconnected { gameId, color, graceSeconds }`
+- `player-reconnected { gameId, color }`
+- `game-over { gameId, winner, reason }`
 
-## Integração com a API (Fase 3)
+`winner` é a cor (`white`/`black`) ou `null`; a API traduz para `winner_id`.
 
-Os eventos acima mantêm-se; o servidor WebSocket passa a usar o contrato
-interno da API para autenticar e persistir jogos:
+## Identidade
 
-- `join { token }` valida o token com `GET /api/internal/auth/verify`,
-  enviando `X-Service-Token` e `Authorization: Bearer <token>`;
-- criação de jogo chama `POST /api/internal/games` com `X-Service-Token` e um
-  `uuid` gerado no servidor;
-- fecho chama `POST /api/internal/games/{uuid}/finish` e propaga
-  `settlement` (ranks, prémio ou reembolsos e saldos) em `game-over`;
-- cancelamento/abandono chama `POST /api/internal/games/{uuid}/cancel`;
-- `finish` e `cancel` são idempotentes: retries devem usar o mesmo `uuid` e
-  podem voltar a emitir o último estado sem repetir efeitos económicos.
+- Com token, validar em `GET /api/internal/auth/verify` com `X-Service-Token` e
+  `Authorization: Bearer <token>`; nunca confiar em dados do cliente.
+- Sem token, o servidor gera uma `guestKey` e devolve-a em `joined`.
+- Token inválido ou conta bloqueada devolve `auth-error`; não há fallback para
+  convidado.
 
-Usar nomes kebab-case e actualizar `docs/contrato-eventos.md` em simultâneo
-quando estes eventos mudarem. Os payloads internos estão em
-`docs/contrato-api.md`.
+## Estado do jogo
+
+As regras estão hardcoded em `websockets/state/game.js`; não há pacote nem
+motor separado. `game-change` envia `board`, `turn`, `clocks`, `moveNumber`,
+`lastMove`, `history`, `draw`, `result`, `players`, `you.color` e, só para quem
+está a jogar, `legalMoves`. O cliente filtra esses `path` por prefixo e não
+calcula regras.
+
+## Persistência (Fase 10)
+
+Só jogos casuais com pelo menos um jogador registado são persistidos, de forma
+best-effort: `POST /api/internal/games` no arranque e
+`POST /api/internal/games/{uuid}/finish` no fim. Uma falha da API nunca bloqueia
+a partida. Ver os gaps conhecidos em `docs/contrato-api.md`.
+
+
+## Fase 12
+Ver `docs/contrato-eventos.md` secção Fase 12 (eventos/payloads/erros de espectadores).

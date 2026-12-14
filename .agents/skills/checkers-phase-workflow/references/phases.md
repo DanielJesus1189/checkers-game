@@ -9,7 +9,7 @@ Concluída na base Lab 05:
 - [x] Laravel Lab 05
 - [x] Vue Lab 05
 - [x] WebSocket Lab 05
-- [x] Motor partilhado
+- [x] Regras de Damas hardcoded no servidor WebSocket
 - [ ] Confirmar tecnologia com o professor
 - [ ] Primeiro deploy vazio na ESTG
 
@@ -116,22 +116,39 @@ O layout Lab 05, stores e login já existem. O resto começa nesta fase.
 - A fase só fecha depois da QA de administrador/jogador e do tratamento dos
   gaps da API registados.
 
-## Fase 09 - Motor de regras
+## Fase 09 - Regras hardcoded do jogo
 
-Implementar e testar uma única regraset hardcoded no servidor WebSocket; não
-criar um pacote de motor partilhado nem suporte para regrasets configuráveis.
+Concluída (corrigida para o estilo Lab 05):
+
+- Regras em `websockets/state/game.js`, com as funções puras de tabuleiro e
+  procura de jogadas em `websockets/state/checkers.js`; sem pacote partilhado.
+- Game object mutável com `createGame`, `joinGame` e `getGames`, além de
+  `createBoard`, `getLegalMoves`, `playMove` e `canOfferDraw`.
+- Tabuleiro 1-32, movimentos de peão e dama, captura obrigatória e máxima,
+  promoção, vitória, bloqueio e empates.
+- 46 testes das regras em `websockets/state/game.test.js` com `node:test`, mais
+  o teste de conexão existente; `docs/regras-do-jogo.md` actualizado.
+- O frontend não implementa regras: filtra os `path` legais do snapshot por
+  prefixo e inverte o tabuleiro na perspetiva das negras.
 
 ## Fase 10 - WebSockets - jogo casual
 
-Reutilizar `server.js`, `events/`, `state/`, o lobby Lab 05, os eventos
-kebab-case e `game-change`.
-Os handlers de jogo são stubs e devem ser ligados ao motor nesta fase.
+Concluída: lobby público, jogo casual com cores, turnos, relógio autoritativo,
+reconexão com período de graça, empates, desistência, persistência best-effort e
+frontend (`/games/lobby`, `/games/:id`). Testes de integração Socket.IO em
+`websockets/test/game.test.js`. QA manual pendente em `docs/qa-websockets.md`.
 
 ## Fase 11 - Ranked
 
-Validar/ cobrar via API e fechar idempotentemente.
+Próximo trabalho: fila/matchmaking ranked, cobrança da entrada via API
+(`type: "R"`) e fecho com `settlement` (rank e prémio) propagado ao cliente.
 
 ## Fases 12-15
 
 12 espectadores; 13 bot; 14 torneios em tempo real; 15 fecho, deploy,
 dados, relatório e apresentação.
+
+
+## Fase 12 - Espectadores
+- Estado: implementada (base). Ver docs/progresso.md e docs/contrato-eventos.md.
+- Fase 13: bot (casual público, sem rank/persistência de rank). Fase 14: torneios em tempo real (sempre públicos, reutilizam live/watch).

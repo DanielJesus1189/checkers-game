@@ -33,8 +33,9 @@ O jogo da memória foi removido.
 
 - Uma fase de cada vez.
 - Dinheiro/rank só mudam na API.
-- Implementar uma única regraset de Damas portuguesas directamente no servidor
-  WebSocket; não criar pacote partilhado nem abstracção para várias regrasets.
+- Implementar a única regraset de Damas portuguesas hardcoded em
+  `websockets/state/game.js` (com o auxiliar puro `checkers.js`); não criar
+  pacote partilhado, abstracção para várias regrasets nem regras no cliente.
 - Não editar ficheiros Boost geridos.
 - Nunca fixar valores configuráveis no código; usar settings/env.
 - Todo o texto novo visível ao utilizador é em **pt-PT**; usar `docs/glossario.md`.

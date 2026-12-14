@@ -30,6 +30,38 @@ export const endReasonLabels = {
   draw_12_move_rule: 'Empate pela regra das 12 jogadas',
 }
 
+export const gameSideLabels = {
+  white: 'Brancas',
+  black: 'Negras',
+}
+
+export const liveGameStatusLabels = {
+  waiting: 'À espera de adversário',
+  playing: 'A decorrer',
+  ended: 'Terminado',
+}
+
+export const guestLabels = {
+  nickname: 'Convidado',
+  badge: 'Convidado',
+  note: 'Estás a jogar como convidado. Os jogos só ficam guardados no histórico quando participa pelo menos um jogador registado.',
+}
+
+export const spectatorLabels = {
+  title: 'Ao vivo',
+  watching: 'A assistir',
+  watch: 'Assistir',
+  live: 'Em direto',
+  spectator: 'Espectador',
+  none: 'Não há jogos em curso',
+  noneDescription: 'Quando houver jogos públicos a decorrer, aparecem aqui em tempo real.',
+  backToLive: 'Ver mais jogos',
+  privateGame: 'Jogo privado',
+  privateGameHint: 'Jogos privados não aparecem na lista e não podem ser assistidos.',
+  flipBoard: 'Inverter tabuleiro',
+  count: (n) => `${n} ${n === 1 ? 'espectador' : 'espectadores'}`,
+}
+
 export const tournamentStatusLabels = {
   open: 'Aberto',
   in_progress: 'Em curso',
@@ -114,6 +146,40 @@ export const paymentReferencePlaceholders = {
   MB: '12345-123456789',
   VISA: '4XXXXXXXXXXXXXXX',
 }
+
+export const gameErrorMessages = {
+  not_joined: 'Ainda não entraste no servidor de jogo.',
+  rate_limited: 'Demasiados pedidos. Tenta novamente dentro de instantes.',
+  ranked_disabled: 'Os jogos competitivos estão temporariamente indisponíveis.',
+  ranked_requires_login: 'Inicia sessão para jogar jogos competitivos.',
+  already_queued: 'Já estás na fila competitiva.',
+  already_in_game: 'Já tens um jogo activo.',
+  ranked_insufficient_balance: 'Não tens saldo suficiente para a entrada deste jogo.',
+  ranked_unavailable: 'Não foi possível iniciar o jogo competitivo. Tenta novamente.',
+  ranked_cannot_cancel: 'Os jogos competitivos não podem ser cancelados.',
+  blocked: 'Esta conta está bloqueada.',
+  invalid_payload: 'Os dados enviados são inválidos.',
+  game_not_found: 'Jogo não encontrado.',
+  game_not_started: 'O jogo ainda não começou.',
+  game_not_available: 'Este jogo já não está disponível.',
+  game_over: 'O jogo já terminou.',
+  not_a_player: 'Não participas neste jogo.',
+  not_your_turn: 'Não é a tua vez de jogar.',
+  own_game: 'Não podes entrar no teu próprio jogo.',
+  invalid_path: 'O caminho da jogada é inválido.',
+  illegal_move: 'Jogada ilegal.',
+  capture_mandatory: 'É obrigatório capturar.',
+  maximum_capture_required: 'Tens de completar a captura máxima.',
+  draw_not_allowed: 'Não é possível propor empate nesta posição.',
+  draw_offer_pending: 'Já existe uma proposta de empate pendente.',
+  already_player: 'Já participas neste jogo.',
+  too_many_spectators: 'Este jogo atingiu o limite de espectadores.',
+  too_many_watching: 'Estás a assistir ao número máximo de jogos em simultâneo.',
+  internal_error: 'Ocorreu um erro inesperado no servidor.',
+}
+
+export const gameErrorMessage = (code, fallback = 'Ocorreu um erro no jogo.') =>
+  gameErrorMessages[code] || fallback
 
 export const apiErrorMessages = {
   insufficient_balance: 'Saldo insuficiente.',

@@ -8,7 +8,7 @@ description: "Fecho e entrega do projecto Checkers: seeders, deploy ESTG, README
 Base de execução:
 
 - API Laravel em `api/`
-- WebSocket em `websockets/`
+- WebSocket em `websockets/`, com as regras em `websockets/state/game.js`
 - Frontend em `frontend/`
 - Contratos em `docs/`
 

@@ -1,44 +1,96 @@
 ---
 name: checkers-websocket-server
-description: "Servidor Node >=22.18 + Socket.IO 4.8 em websockets/: estrutura server.js, events/, state/, eventos kebab-case, autenticação Sanctum, autoridade do jogo, lobby, reconexão, ranked, espectadores, bot e torneios."
+description: "Servidor Node >=22.18 + Socket.IO 4.8 em websockets/: estrutura server.js, events/, state/, services/, eventos kebab-case, autenticação Sanctum, autoridade do jogo, lobby casual, relógio, reconexão, ranked, espectadores, bot e torneios."
 ---
 
 # Servidor WebSocket
 
-## Base Lab 05
-
-Usar a convenção herdada:
+## Estrutura
 
 ```text
-websockets/index.js
-websockets/server.js
-websockets/events/connection.js
-websockets/events/game.js
-websockets/state/connection.js
-websockets/state/game.js
-websockets/api.js
+websockets/index.js            arranque, settings refresh, shutdown
+websockets/server.js           Server, CORS, opções, handlers, stop
+websockets/events/connection.js join/leave/disconnect e identidade
+websockets/events/game.js      lobby, jogo, empates, relógio, reconexão
+websockets/state/connection.js sessões e identidades multi-separador
+websockets/state/game.js       regras hardcoded + game object mutável
+websockets/state/checkers.js   funções puras de tabuleiro
+websockets/services/           config, API, settings, vista, persistência, rate limit
+websockets/test/               testes de integração Socket.IO
 ```
 
-- `index.js`: variável `PORT`, arranque e logging.
-- `server.js`: cria o `Server`, CORS sem wildcard em produção e regista handlers.
-- `events/`: listeners Socket.IO.
-- `state/`: Mapas/estado em memória apenas.
-- Não circular imports. Injectar callbacks/emitter ou um módulo notificador pequeno.
-- Eventos em kebab-case: `join`, `leave`, `get-games`, `create-game`,
-  `join-game`, `games`, `game-change`, `move`, `resign`, `offer-draw`,
-  `accept-draw`, `decline-draw`, `spectate-game`, `rejoin-game`.
-- O servidor começa com handlers finos até à Fase 10; não portar lógica do jogo da memória.
+- `index.js` não usa `dotenv`; os scripts `dev`/`start` passam
+  `--env-file-if-exists=.env`.
+- `server.js` aceita `port` e opções (`corsOrigin`, `reconnectGraceSeconds`,
+  `gameClockSeconds`, `drawPolicy`, `resultRetentionMs`, ...), limita
+  `maxHttpBufferSize` a 10 kB e expõe `serverStart`/`serverStop`.
+- `events/` contém apenas listeners Socket.IO; `state/` não importa o servidor.
+  O timeout do relógio chama o anfitrião via `setTimeoutHandler`.
+- Não criar importações circulares entre `events/` e `state/`.
 
-## Segurança
+## Identidade
 
-- Validar o token Sanctum chamando `GET /api/users/me` com o Bearer token.
-- Nunca confiar no objecto `user` nem em `userId` enviado pelo cliente.
-- Tirar a identidade do servidor e associar ao socket ID.
-- Rejeitar conta bloqueada com `auth-error` (e em fases de jogo, se a API indicar utilizador bloqueado via verify interno/admin, desligar/rejeitar conforme contrato).
-- CORS usa `CORS_ORIGIN` do `.env`; nunca `*` por omissão.
-- Rank, saldo e prémios são processados pela API.
+- Com token, validar com `GET /api/internal/auth/verify` (Bearer Sanctum). Nunca
+  confiar em `userId`/`nickname` enviados pelo cliente.
+- Sem token, entrar como convidado com `guestKey` gerada pelo servidor
+  (`randomUUID` sem hífenes) e devolvida em `joined`; o cliente guarda-a em
+  `sessionStorage` e reenvia-a para retomar o lugar.
+- Token inválido **não** faz fallback para convidado; devolver `auth-error`
+  (`invalid_token`/`blocked`).
+- Chaves internas `u:<id>` e `g:<guestKey>`. Vários sockets podem partilhar a
+  identidade; só a saída do último dispara a desconexão do jogador.
+- CORS usa `CORS_ORIGIN`; nunca `*` por omissão. Rank, saldo e prémios ficam na
+  API.
 
-## Regras do jogo
+## Eventos (kebab-case)
 
-Implementar uma única regraset hardcoded de Damas portuguesas neste servidor.
-Não criar um pacote de motor partilhado nem suporte para várias regrasets.
+Cliente → servidor: `join`, `leave`, `get-games`, `create-game`, `cancel-game`,
+`join-game`, `rejoin-game`, `make-move`, `resign`, `offer-draw`, `accept-draw`,
+`decline-draw`.
+
+Servidor → cliente: `joined`, `auth-error`, `games`, `game-change`, `game-error`,
+`draw-offered`, `draw-declined`, `player-disconnected`, `player-reconnected`,
+`game-over`.
+
+Contrato completo e forma do snapshot em `docs/contrato-eventos.md`; manter
+sincronizado em qualquer alteração.
+
+## Jogo casual (Fase 10)
+
+- `game.id` é UUID; a sala é `game-<id>`. `createGame` cria em `waiting`;
+  `joinGame` assenta as cores, inicia o relógio e passa a `playing`.
+- `playMove(game, path)` valida o caminho completo. Erros estáveis:
+  `game_over`, `invalid_path`, `illegal_move`, `capture_mandatory`,
+  `maximum_capture_required`. Responder com `game-error` em pt-PT.
+- `legalMoves` só é incluído no snapshot de quem está a jogar.
+- Relógio autoritativo: só o lado do turno desconta, com `performance.now`; um
+  temporizador unref por jogo. Timeout termina com `timeout` e vencedor
+  adversário.
+- Período de graça configurável: `player-disconnected`, `player-reconnected`;
+  ao expirar, `abandoned` (empate se ambos estiverem desligados).
+- Fim de jogo: `captured`, `blocked`, `resigned`, `timeout`, `abandoned`,
+  `draw_agreed`, `draw_repetition`, `draw_20_moves`, `draw_12_move_rule`.
+- Empate por acordo: `canOfferDraw` + política do servidor. Predefinição `fpd`
+  (≤8 peças e damas dos dois lados); `free` remove a restrição. Uma proposta
+  pendente e um cooldown por cor.
+- Resultado retido em memória `RESULT_RETENTION_MS` (5 min por omissão).
+- Persistência best-effort só com pelo menos um jogador registado. Chamar
+  `POST /api/internal/games` e `/finish` com retries; nunca bloquear a partida.
+  Não é possível gravar vencedor convidado contra registado nem fim sem
+  vencedor fora dos motivos de empate — registar aviso e continuar.
+
+## Testes
+
+- `npm test` usa `node:test`. Testes de integração arrancam `serverStart(0, ...)`,
+  ligam clientes `socket.io-client`, usam convidados e uma API `fetch` simulada.
+- Limpar estado entre testes: `resetGames`, `clearSessions`, `resetRateLimits`,
+  `resetPersistence`, `shutdownGameState`.
+- `npm run lint` antes de fechar a fase.
+
+
+## Fase 12 (espectadores)
+- Sala de jogadores: `game-<id>`; sala de espectadores: `game-<id>-spectators`.
+- Eventos: `get-live-games/stop-live-games/watch-game/unwatch-game`, broadcasts `live-games` e `spectators-update` (throttle 1/s).
+- Snapshot espectador: `you.role='spectator'`, sem `legalMoves`, sem `settlementInfo` pessoal, sem draw-offered/wallet/settled privados.
+- `isPublic` no jogo (casual default true, criador pode false; ranked sempre true). Privado => `game_not_found`.
+- Fase 13: jogos bot são casuais públicos (não persistir rank). Fase 14: jogos de torneio são sempre públicos e reutilizam live list/watch.

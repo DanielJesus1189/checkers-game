@@ -341,7 +341,7 @@ menos um jogador registado. Um `uuid` repetido devolve o jogo existente com
 {
   "winner_id": 1,
   "end_reason": "captured",
-  "moves": [{ "from": 1, "to": 5 }],
+  "moves": [{ "from": 1, "to": 5, "path": [1, 5], "captured": [], "color": "white" }],
   "player1_moves": 12,
   "player2_moves": 11,
   "ended_at": "2026-11-27T12:00:00Z"
@@ -365,6 +365,24 @@ torneio.
 `POST /api/internal/games/{uuid}/cancel` muda `PE` ou `PL` para `I`, reembolsa
 as entradas de `R` com transações `game_refund` e é idempotente. Cancelar um
 jogo `E` devolve `409`.
+
+### Uso pelo servidor WebSocket (Fase 10)
+
+- `POST /api/internal/games` é chamado com `type: "C"`, `bot_level: null`,
+  `is_public: true` e `player1_id`/`player2_id` correspondentes às brancas e às
+  negras; convidados entram como `null`.
+- Só se persiste quando pelo menos um dos lados tem `id`; jogos entre dois
+  convidados não geram registo na API.
+- `POST /api/internal/games/{uuid}/finish` envia `moves` com
+  `{ from, to, path, captured, color }` por jogada e `player1_moves`/
+  `player2_moves` como contagem de meios-movimentos de cada cor.
+- `winner_id` é traduzido da cor vencedora; se o vencedor for convidado
+  (`id: null`) contra um jogador registado, a API não o consegue representar e o
+  fim não é gravado. O mesmo acontece a fins sem vencedor que não sejam um dos
+  motivos de empate conhecidos (por exemplo, ambos os lados abandonaram).
+  O servidor registra um aviso e mantém o resultado apenas em memória.
+- As chamadas são best-effort, com retries assíncronos por jogo; uma falha da
+  API nunca bloqueia a partida em curso.
 
 ### Regras económicas e Elo
 

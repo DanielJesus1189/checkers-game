@@ -52,6 +52,23 @@ export const formatDuration = (seconds) => {
 
 export const formatEndReason = (reason) => endReasonLabels[reason] ?? reason ?? '—'
 
+export const formatClock = (milliseconds) => {
+  const total = Number(milliseconds)
+  if (!Number.isFinite(total)) return '—'
+  const seconds = Math.max(0, Math.ceil(total / 1000))
+  const minutes = Math.floor(seconds / 60)
+  const remainder = seconds % 60
+  return `${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`
+}
+
+export const formatSnapshotMove = (move) => {
+  const path = Array.isArray(move?.path) ? move.path : []
+  if (path.length < 2) return '—'
+  const captured = Array.isArray(move?.captured) ? move.captured.length : 0
+  const separator = captured > 0 ? 'x' : '-'
+  return `${path[0]}${separator}${path[path.length - 1]}`
+}
+
 export const formatMove = (move) => {
   if (!move || typeof move !== 'object') return String(move ?? '—')
 
