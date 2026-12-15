@@ -87,6 +87,21 @@ sincronizado em qualquer alteração.
   `resetPersistence`, `shutdownGameState`.
 - `npm run lint` antes de fechar a fase.
 
+## Fase 14 — torneios em tempo real
+
+- O coordenador está atrás de `TOURNAMENTS_REALTIME_ENABLED=false` por omissão.
+- Consome `tournament-events` por cursor e faz polling de reconciliação dos
+  torneios `in_progress`; não confia em dados de identidade vindos do cliente.
+- Apenas participantes registados confirmam presença. O prazo é
+  `MATCH_CHECKIN_SECONDS`; múltiplos sockets da mesma identidade contam uma vez.
+- O WS cria um jogo público `T`, associa-o à partida via API e só depois inicia
+  o relógio. A API continua a autoridade de dinheiro, rank e bracket.
+- Finish e walkover usam journal/outbox duráveis. Só se emitem resultados
+  pessoais quando a API confirma settlement; falhas definitivas não anunciam
+  falsamente um avanço.
+- Jogos de torneio não permitem proposta de empate; empate e desforra seguem a
+  resposta API. Testar o contrato de settlement, restart e retry.
+
 
 ## Fase 12 (espectadores)
 - Sala de jogadores: `game-<id>`; sala de espectadores: `game-<id>-spectators`.

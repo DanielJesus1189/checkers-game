@@ -34,7 +34,7 @@ class WithdrawRequest extends FormRequest
                 new PaymentReference($this->paymentType()),
             ],
             'value' => ['required', 'integer', 'min:1', 'max:99'],
-            'idempotency_key' => ['sometimes', 'string', 'max:255'],
+            'idempotency_key' => ['sometimes', 'nullable', 'string', 'min:1', 'max:255'],
         ];
     }
 
@@ -43,10 +43,16 @@ class WithdrawRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
-        $key = $this->header('Idempotency-Key');
+        $key = $this->header('Idempotency-Key') ?? $this->input('idempotency_key');
+        $type = $this->input('type');
+        $reference = $this->input('reference');
 
-        if (is_string($key) && trim($key) !== '') {
-            $this->merge(['idempotency_key' => trim($key)]);
+        if (is_string($key)) {
+            $key = trim($key);
+            $this->merge(['idempotency_key' => $key === '' ? null : $key]);
+        }
+        if ($type === PaymentType::Iban->value && is_string($reference)) {
+            $this->merge(['reference' => mb_strtoupper($reference)]);
         }
     }
 

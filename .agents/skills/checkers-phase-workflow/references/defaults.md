@@ -8,7 +8,7 @@ Tudo isto vive na tabela `settings` (editável por admin), exceto onde indicado.
 ## Moeda e câmbio
 - Nome: **Coins**, símbolo `Coins`. Valores guardados como **inteiros** (sem decimais).
 - Câmbio: **1 € = 10 Coins** (`exchange_rate`).
-- Comissão da plataforma: **10 %** (`fee_percent` = 10), fixa por enunciado.
+- Comissão da plataforma: **10 %** por omissão (`fee_percent` = 10); o administrador pode configurá-la entre 0 e 99 %.
 
 ## Depósito
 - Jogador escolhe `value` em € (inteiro 1-99), tipo e referência de pagamento.

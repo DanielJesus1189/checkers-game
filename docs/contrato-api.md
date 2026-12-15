@@ -1,6 +1,6 @@
 # Contrato da API REST
 
-Versão: Fases 3–4, adaptada ao Lab 05. Prefixo: `/api`. Respostas em JSON.
+Versão: Fases 2–14, adaptada ao Lab 05. Prefixo: `/api`. Respostas em JSON.
 
 Autenticação: `Authorization: Bearer <Sanctum token>`. Tokens expiram ao fim de
 7 dias por omissão (`SANCTUM_EXPIRATION`, em minutos). Endpoints internos
@@ -54,433 +54,229 @@ O logout revoga apenas o token Bearer utilizado nesse pedido.
 
 ### Perfil
 
-`GET /api/users/me` devolve `{"data": UserResource}`. O formato base do recurso
-é `id`, `name`, `nickname`, `email`, `role`, `rank`, `photo_url` e `created_at`.
-`blocked` e `deleted_at` só são enviados a administradores. Passwords e tokens
-nunca fazem parte do recurso.
-
-```json
-PUT /api/users/me
-{
-  "name": "Ana Costa",
-  "nickname": "ana-costa",
-  "photo_url": null
-}
-```
-
-Todos os campos são opcionais, mas os campos enviados têm de ser válidos.
-`POST /api/files/userphoto` aceita uma imagem `photo` (`jpeg`, `png`, `jpg`,
-`gif`, máximo 2 MB) e devolve `photo_url` no formato `/storage/photos/<ficheiro>`.
-`PATCH /api/users/{id}/photo-url` aceita `photo_url` nullable, guarda apenas o
-basename no campo e elimina o ficheiro anterior do disco public. A alteração
-requer autenticacao e aplica a `UserPolicy` (self ou admin). A alteração de password aceita
-`password`, `password_confirmation` e `current_password`; a password actual é
-obrigatória e validada sempre que existe uma nova password.
-
-## Configuração pública
-
-| Método | Rota | Protecção | Sucesso | Erros principais |
-|---|---|---|---|---|
-| `GET` | `/api/settings/public` | público | `200` | — |
-
-```json
-{
-  "data": {
-    "currency": { "name": "Coins", "symbol": "Coins" },
-    "exchange_rate": 10,
-    "fee_percent": 10
-  }
-}
-```
-
-A tabela `settings` é a fonte de verdade em runtime; `config/checkers.php` é o
-fallback quando a chave não existe. Alterações via `SettingsService::put()`
-invalidam a cache de 5 minutos.
+`GET /api/users/me` devolve `{"data": UserResource}`. O formato base do recurso é `id`, `name`, `nickname`, `email`, `role`, `rank`, `photo_url` e `created_at`. Quando o utilizador autenticado consulta o próprio recurso (`/users/me` ou `/users/{id}` do próprio), inclui também `balance` (inteiro nas unidades monetárias configuradas). `blocked` e `deleted_at` só são enviados a administradores. Passwords e tokens nunca fazem parte do recurso; o saldo de outros utilizadores nunca é exposto.
 
 ## Carteira e pagamentos
 
-Todas as rotas de carteira exigem `auth:sanctum` e conta não bloqueada.
+Todos os endpoints de carteira exigem `auth:sanctum` e conta não bloqueada.
+Depósitos têm limite de 10 pedidos/minuto e levantamentos de 5 pedidos/minuto,
+por utilizador.
 
-| Método | Rota | Protecção | Sucesso | Erros principais |
-|---|---|---|---|---|
-| `GET` | `/api/wallet` | autenticado, não bloqueado | `200` | `401`, `403` |
-| `GET` | `/api/wallet/transactions` | autenticado, não bloqueado | `200` | `401`, `403`, `422` |
-| `POST` | `/api/wallet/deposit` | autenticado, não bloqueado, `throttle:wallet-deposit` | `201` | `401`, `403`, `422`, `429`, `503` |
-| `POST` | `/api/wallet/withdraw` | autenticado, não bloqueado, `throttle:wallet-withdraw` | `201` | `401`, `403`, `422`, `429`, `503` |
+| Método | Rota | Sucesso | Erros principais |
+|---|---|---|---|
+| `GET` | `/api/wallet` | `200`, saldo e definições monetárias públicas | `401`, `403` |
+| `GET` | `/api/wallet/transactions?type=&status=&from=&to=&page=&per_page=` | `200`, histórico próprio paginado | `401`, `403`, `422` |
+| `POST` | `/api/wallet/deposit` | `201`, transação e saldo | `401`, `403`, `422`, `429`, `503` |
+| `POST` | `/api/wallet/withdraw` | `201`, transação e saldo | `401`, `403`, `422`, `429`, `503` |
 
-Limites: 10 depósitos e 5 levantamentos por minuto, por utilizador.
+`TransactionResource` inclui `amount` assinado, `balance_after`, `fee`,
+`euro_value`, `payment_type`, `payment_reference`, `game_id`, `tournament_id`,
+`status` e `failure_reason`. A referência completa é devolvida apenas ao dono
+da carteira e tem de ser mascarada na interface.
 
-### Carteira
+Payload de depósito e levantamento:
 
-`GET /api/wallet` devolve:
+```json
+{
+  "type": "MB",
+  "reference": "45634-123456789",
+  "value": 3,
+  "idempotency_key": "chave-opcional"
+}
+```
+
+`Idempotency-Key` no cabeçalho tem precedência sobre `idempotency_key`. A chave
+é única por utilizador. Repetir a mesma chave com os mesmos dados e operação
+devolve a transação original sem chamar novamente o gateway; reutilizá-la com
+outros dados ou noutra operação devolve `422`.
+
+O `value` é um inteiro em euros, entre 1 e 99, e é enviado ao gateway sem
+conversão. Os tipos são `MBWAY`, `PAYPAL`, `IBAN`, `MB` e `VISA`; a plataforma
+valida localmente o formato estrutural da referência. Padrões de simulação do
+gateway (por exemplo, MB WAY começado por `90`) são enviados ao gateway e não
+são rejeitados localmente.
+
+As operações usam `exchange_rate` e `fee_percent` das definições:
+
+- bruto = `value × exchange_rate`;
+- depósito: crédito = `floor(bruto × (100 − fee_percent) / 100)` e comissão = bruto − crédito;
+- levantamento: débito = `ceil(bruto × 100 / (100 − fee_percent))` e comissão = débito − bruto.
+
+Com os valores iniciais de 10 unidades por euro e 10 % de comissão, 10 € de
+depósito creditam 90 unidades e 9 € de levantamento debitam 100 unidades.
+Montantes são inteiros e toda a alteração de saldo escreve uma transação no
+livro-razão através de `WalletService`.
+
+O gateway só confirma sucesso com HTTP `201`; `422` é uma rejeição. `4xx`
+definitivo diferente de `422` é tratado como indisponibilidade conhecida
+(`503`, `error_code: gateway_unavailable`): depósito fica falhado e
+levantamento é revertido. Falha de ligação, timeout, `408`, `5xx` ou resposta
+`2xx` diferente de `201` é ambígua (`503`, `error_code:
+payment_outcome_unknown`): a transação fica pendente, não há retry automático
+nem reversão do levantamento. O mesmo tipo de operação fica bloqueado até
+reconciliação. A repetição com a mesma chave apenas devolve o estado pendente.
+
+O operador deteta transações pendentes no livro-razão admin e, após confirmar
+manualmente o resultado junto do gateway, executa:
+
+```text
+php artisan payments:reconcile {transactionId} {completed|failed} --reason="motivo confirmado" --minimum-age=15
+```
+
+`failed` exige motivo e reverte levantamentos atomicamente; `completed` credita
+depósitos ou conclui levantamentos. O comando não volta a chamar o gateway.
+
+`POST /api/internal/games` devolve `settlement.balances` depois de cobrar a
+entrada ranked; o WebSocket emite `wallet-updated` apenas com os saldos recebidos
+da API. Reembolsos/cancelamentos e a liquidação final seguem a mesma regra.
+
+### Administração financeira
+
+Os endpoints abaixo exigem `auth:sanctum` e `role:admin`:
+
+- `GET /api/admin/ledger` filtra por `type`, `status`, `user_id`, `game_id`,
+  `tournament_id`, `date_from`, `date_to`, `amount_min`, `amount_max`; suporta
+  ordenação e paginação. Os campos monetários são `amount`, `fee` e `euro_value`.
+- `GET /api/admin/ledger/export` aplica os mesmos filtros e devolve CSV com
+  referências mascaradas.
+- `GET /api/admin/ledger/reconciliation` compara saldo/cadeia `balance_after`
+  com os movimentos efetivos e lista `pending_transactions`; `ok` é falso se
+  houver discrepâncias ou pagamentos por reconciliar.
+- `GET /api/admin/stats?from=&to=` devolve totais calculados das colunas reais
+  do livro-razão (`deposits_coins`, `withdrawals_coins`, `platform_fee_coins`,
+  entradas/prémios/reembolsos e `total_coins_in_circulation`).
+- `PUT /api/admin/settings` permite editar `exchange_rate` e `fee_percent`
+  (0–99), além das restantes definições editáveis. Alterações só afetam novas
+  operações.
+
+## Torneios e endpoints internos (Fase 14)
+
+Os endpoints de escrita internos exigem `X-Service-Token`. A API é a fonte de
+verdade para estado do torneio, avanço do quadro, rank, prémios e saldos. O
+servidor WebSocket não escreve diretamente esses valores.
+
+### Leitura do quadro para o coordenador
+
+`GET /api/internal/tournaments/{tournament}/next-matches` devolve partidas
+`ready` ou `in_progress`, ordenadas por ronda e posição, com a metadata
+necessária para sincronizar participantes, cores, desforras e jogos públicos:
 
 ```json
 {
   "data": {
-    "balance": 190,
-    "currency": { "name": "Coins", "symbol": "Coins" },
-    "exchange_rate": 10,
-    "fee_percent": 10
+    "tournament": {
+      "id": 12,
+      "name": "Taça de Damas",
+      "status": "in_progress",
+      "max_players": 4,
+      "entry_fee": 10,
+      "pool": 40,
+      "winner_id": null,
+      "prize_scheme": { "semifinal": 30, "champion": 70 }
+    },
+    "players": [
+      { "user_id": 3, "nickname": "Ana", "rank": 1200, "seed": 1, "eliminated_round": null }
+    ],
+    "matches": [
+      {
+        "id": 42,
+        "round": 1,
+        "position": 1,
+        "status": "ready",
+        "winner_id": null,
+        "rematch_count": 0,
+        "game_uuid": null,
+        "checkin_deadline_at": null,
+        "player1": { "id": 3, "nickname": "Ana", "rank": 1200, "seed": 1 },
+        "player2": { "id": 8, "nickname": "Rui", "rank": 1100, "seed": 4 }
+      }
+    ]
   }
 }
 ```
 
-O campo `balance` é um inteiro em Coins. A carteira é criada com saldo `0` no registo,
-na criação administrativa de utilizador ou no primeiro acesso à carteira.
+`checkin_deadline_at` é `null`: o prazo de confirmação é gerido pelo WebSocket
+através de `MATCH_CHECKIN_SECONDS` e não altera a data persistida na API.
+Em `ready`, `game_uuid` é `null`; em `in_progress`, identifica apenas o jogo
+ativo. Cada desforra cria uma nova linha `games` ligada à mesma partida, sem
+reutilizar o UUID do jogo empatado.
 
-### Histórico
+### Associar um jogo à partida
 
-`GET /api/wallet/transactions` aceita `type` (`deposit`, `withdrawal`,
-`reversal`), `status` (`pending`, `completed`, `failed`), `from` e `to` no
-formato `Y-m-d` (`to` não pode ser anterior a `from`), `page` (mínimo 1) e
-`per_page` (1–100, por omissão 15). Só devolve transações do utilizador
-autenticado, ordenadas por `created_at` e `id` decrescentes.
+`POST /api/internal/tournaments/{tournament}/matches/{match}/game`
 
-Cada item usa `TransactionResource`:
+```json
+{ "game_uuid": "uuid-do-jogo" }
+```
+
+Associação idempotente. O jogo tem de ser `T`, público, em curso e ter os
+mesmos participantes e a mesma ordem de cores da partida `ready`. A partida
+passa a `in_progress` na mesma transação que associa `games.tournament_match_id`.
+Uma repetição da associação existente devolve `200`; conflito de estado ou
+participantes devolve `409`.
+
+### Vitória por falta de comparência
+
+`POST /api/internal/tournaments/{tournament}/matches/{match}/walkover`
+
+```json
+{ "winner_id": 3 }
+```
+
+Só aceita um dos participantes numa partida `ready` de um torneio
+`in_progress`. O avanço, prémio de ronda, eliminação e campeão são aplicados
+por `TournamentBracketService` dentro de uma transação. Repetir após a partida
+ficar terminada devolve o resultado guardado, sem duplicar transações. Uma
+partida `pending`, em curso ou torneio fora de `in_progress` devolve `409`; um
+match pertencente a outro torneio devolve `404`.
+
+### Feed de alterações administrativas
+
+`GET /api/internal/tournament-events?after_id={id}` exige `X-Service-Token`.
+`after_id` é opcional (por omissão `0`) e tem de ser um inteiro não negativo.
+Devolve até 100 eventos, em ordem crescente de id:
 
 ```json
 {
-  "id": 1,
-  "type": "deposit",
-  "status": "completed",
-  "amount": 90,
-  "balance_after": 90,
-  "fee": 10,
-  "euro_value": 10,
-  "payment_type": "MBWAY",
-  "payment_reference": "915785345",
-  "game_id": null,
-  "tournament_id": null,
-  "failure_reason": null,
-  "created_at": "2026-11-25T23:00:00.000000Z",
-  "updated_at": "2026-11-25T23:00:00.000000Z"
+  "data": [
+    {
+      "id": 17,
+      "tournament_id": 12,
+      "type": "started",
+      "payload": { "tournament_id": 12, "name": "Taça de Damas", "status": "in_progress", "timestamp": "2026-12-15T12:00:00+00:00" },
+      "created_at": "2026-12-15T12:00:00.000000Z"
+    }
+  ]
 }
 ```
 
-`amount` é positivo para depósitos/reversões e negativo para levantamentos;
-`fee` é a comissão em Coins. A resposta inclui `links` e `meta` da paginação Laravel.
+`started` e `cancelled` são gravados na mesma transação da alteração feita pelo
+administrador. Os eventos são append-only; o consumidor mantém o cursor
+`after_id` e continua a usar polling de torneios ativos como reconciliação.
 
-### Depósito e levantamento
+### Settlement de jogos de torneio
 
-```json
-POST /api/wallet/deposit
-{ "type": "MBWAY", "reference": "915785345", "value": 10 }
-```
-
-```json
-POST /api/wallet/withdraw
-{ "type": "MB", "reference": "45634-123456789", "value": 9 }
-```
-
-`type` aceita `MBWAY`, `PAYPAL`, `IBAN`, `MB` e `VISA`. `value` é um inteiro
-de 1 a 99, em euros. A referência é validada localmente antes da chamada ao
-gateway:
-
-| `type` | Formato da referência |
-|---|---|
-| `MBWAY` | `^9\d{8}$` |
-| `PAYPAL` | email válido |
-| `IBAN` | `^[A-Z]{2}\d{23}$` |
-| `MB` | `^\d{5}-\d{9}$` |
-| `VISA` | `^4\d{15}$` |
-
-A chave de idempotência é opcional e pode vir do campo `idempotency_key` ou do
-cabeçalho `Idempotency-Key`. É guardada por utilizador (`{user_id}:{chave}`);
-repetir a mesma chave devolve a transação original e não chama o gateway outra
-vez. Reutilizar a chave noutro tipo de operação devolve `422`.
-
-Sucesso (`201`):
+`POST /api/internal/games/{uuid}/finish` mantém o objeto `settlement` habitual
+e, para jogos `T`, inclui também:
 
 ```json
 {
-  "data": { "...": "TransactionResource" },
-  "balance": 190
+  "tournament_prizes": [{ "user_id": 3, "amount": 12, "round": 1, "is_final": false }],
+  "tournament": {
+    "tournament_id": 12,
+    "match_id": 42,
+    "status": "in_progress",
+    "champion_id": null,
+    "match_winner_id": 3,
+    "round": 1,
+    "rematch_count": 0,
+    "tournament_prizes": [{ "user_id": 3, "amount": 12, "round": 1, "is_final": false }],
+    "result": "advanced"
+  }
 }
 ```
 
-Depósito: valor bruto = `value × exchange_rate`; crédito =
-`floor(valor_bruto × (100 − fee_percent) / 100)`; comissão = bruto − crédito.
-Com os valores por omissão, `10 €` creditam `90 Coins` e registam `10 Coins` de
-comissão. A transação fica `pending` até o gateway responder `201`; só então o
-crédito entra no saldo.
-
-Levantamento: valor bruto = `value × exchange_rate`; débito =
-`ceil(valor_bruto × 100 / (100 − fee_percent))`; comissão = débito − bruto.
-Com os valores por omissão, `9 €` debitam `100 Coins` (comissão `10 Coins`) e `1 €`
-debita `12 Coins` (comissão `2 Coins`). O saldo é verificado e debitado
-atomicamente antes da chamada ao gateway. Saldo insuficiente devolve `422`
-com `errors.balance`.
-
-Mapeamento do gateway `POST {GATEWAY_URL}/api/payments` e
-`POST {GATEWAY_URL}/api/withdraws` com payload `{type, reference, value}`:
-
-- `201`: transação `completed`.
-- `422`: erros do gateway normalizados para `errors` e transação `failed`; no
-  levantamento o débito é revertido por uma transação `reversal`.
-- Outros códigos HTTP: `503` com `{ "message": "...", "errors": {} }`; depósito
-  fica `failed` e levantamento é revertido.
-- Timeout/erro de ligação: `503`, mas a transação fica `pending` com
-  `failure_reason`. Não há reenvio automático; a reconciliação é manual para
-  evitar duplicar uma operação ambígua.
-
-## Recursos de utilizadores
-
-As rotas usam `auth:sanctum` e recusam utilizadores bloqueados. O middleware
-`role:admin` protege operações administrativas; a `UserPolicy` autoriza acesso
-ao próprio utilizador ou ao administrador.
-
-| Método | Rota | Anónimo | Jogador | Administrador | Sucesso |
-|---|---|---:|---:|---:|---:|
-| `GET` | `/api/users` | `401` | `403` | permitido | `200` |
-| `POST` | `/api/users` | `401` | `403` | permitido | `201` |
-| `GET` | `/api/users/{id}` | `401` | próprio: permitido; outro: `403` | permitido | `200` |
-| `PUT`, `PATCH` | `/api/users/{id}` | `401` | próprio: permitido; outro: `403` | permitido | `200` |
-| `PATCH` | `/api/users/{id}/photo-url` | `401` | próprio: permitido; outro: `403` | permitido | `200` |
-| `DELETE` | `/api/users/{id}` | `401` | `403` | permitido | `204` |
-
-Jogadores só podem editar `name`, `nickname` e `photo_url` no recurso próprio.
-Administradores também podem editar `email`. `role`, `blocked` e `rank` não
-são atribuíveis nestes pedidos. A eliminação administrativa é soft delete.
-
-## Jogos e histórico (Fase 3)
-
-`games.type`: `C` casual, `R` ranked, `B` bot, `T` tournament. `games.status`:
-`PE` pending, `PL` playing, `E` ended, `I` interrupted (também usado para
-cancelamento). `player1_id` representa as brancas/creator e `player2_id` as
-pretas; `null` identifica um convidado.
-
-### Rotas públicas e de jogador
-
-| Método | Rota | Protecção | Sucesso | Erros principais |
-|---|---|---|---|---|
-| `GET` | `/api/games` | pública | `200` | `422`, `429` |
-| `GET` | `/api/games/{game}` | participantes sempre; outros só em jogos `E` públicos de `C`, `R` ou `T` | `200` | `403`, `404` |
-| `GET` | `/api/users/me/games` | `auth:sanctum`, não bloqueado | `200` | `401`, `403`, `422` |
-| `GET` | `/api/leaderboard` | pública | `200` | `429` |
-| `GET` | `/api/players/{user}` | pública | `200` | `404` |
-
-Decisão de visibilidade (D-45): a lista é pública e contém apenas jogos
-terminados, públicos e de tipos `C`, `R` e `T`; jogos de bot ficam fora. O
-detalhe authorized participantes em qualquer estado e espectadores apenas nos
-jogos terminados e públicos. Nenhum destes recursos expõe `email`, `balance`,
-`blocked` ou `role` de outros utilizadores.
-
-`GET /api/games` e `GET /api/games/{game}` devolvem `GameResource` com
-`player1`, `player2` e `winner` resumidos a `id`, `nickname` e `photo_url`,
-`moves` para replay, `ranks`, `duration_seconds`, `entry_fee` e `prize`.
-`moves` é devolvido como o array JSON guardado no jogo. O formato demonstrado
-pela escrita interna é `{ "from": 1, "to": 5 }`, com casas numeradas de 1 a 32;
-o frontend apresenta os itens por ordem como `from-to`. O exemplo não inclui
-um marcador de captura, pelo que a API não permite distinguir todas as capturas
-para apresentar `x`. O `GameSeeder` actual inclui também `33-29`, fora dessa
-faixa; o frontend mostra os valores recebidos sem os normalizar.
-
-`GET /api/users/me/games` aceita `type` (`C`, `R`, `B`, `T`), `result`
-(`won`, `lost`, `draw`), `from`, `to`, `opponent` (id ou nickname), `page` e
-`per_page` (1–50, por omissão 15). Só inclui jogos terminados do autenticado,
-ordenados por `ended_at` e `id` decrescentes. `GameResource` acrescenta
-`opponent`, `your_result`, `your_rank_change`, `your_prize` e
-`duration_seconds`.
-
-`GET /api/leaderboard` ordena por `rank` desc, depois `wins` desc e `id` asc;
-exclui contas bloqueadas, eliminadas e administradores. Cada entrada contém
-`position`, `id`, `nickname`, `photo_url`, `rank`, `games` e `wins`.
-
-`GET /api/players/{user}` devolve `id`, `nickname`, `photo_url`, `rank`,
-`position`, `games_played`, `wins`, `draws`, `losses` e `win_rate` (`%` com uma
-casa decimal). Contas bloqueadas, eliminadas ou administradores devolvem `404`.
-
-### Escrita de jogos
-
-As rotas Lab 05 `POST /api/games`, `PUT|PATCH /api/games/{game}` e
-`DELETE /api/games/{game}` continuam registadas, mas devolvem `403` com
-`Games can only be written by the game server.`. Só o servidor WebSocket cria
-e fecha jogos, através das rotas internas.
-
-### Rotas internas (servidor WebSocket)
-
-Todas exigem `X-Service-Token` igual a `SERVICE_TOKEN` (`config`); faltando,
-inválido ou com apenas um token de jogador, devolvem `401` com
-`{ "message": "...", "errors": {} }`.
-
-| Método | Rota | Sucesso | Erros principais |
-|---|---|---|---|
-| `GET` | `/api/internal/auth/verify` | `200` | `401` token de jogador ausente/inválido; `403` bloqueado |
-| `POST` | `/api/internal/games` | `201`; `200` se `uuid` repetido | `401`, `403`, `422`, `409` |
-| `POST` | `/api/internal/games/{uuid}/finish` | `200` (também em retry) | `401`, `404`, `409`, `422` |
-| `POST` | `/api/internal/games/{uuid}/cancel` | `200` (também em retry) | `401`, `404`, `409` |
-
-`GET /api/internal/auth/verify` recebe o `Authorization: Bearer <token>` do
-jogador e devolve `data.id`, `nickname`, `role`, `rank`, `balance` e `blocked`.
-
-`POST /api/internal/games`:
-
-```json
-{
-  "uuid": "5b0f...",
-  "type": "R",
-  "player1_id": 1,
-  "player2_id": 2,
-  "bot_level": null,
-  "is_public": true
-}
-```
-
-O jogo é criado em `PL` com `began_at = now()`. Para `R`, a entrada
-`ranked_entry_fee` é debitada a cada jogador via `WalletService` com transação
-`game_entry` e `game_id`. Saldo insuficiente devolve `422` com
-`errors.player1_id` ou `errors.player2_id` nomeando o jogador (D-43); nada é
-cobrado e o jogo não fica gravado. Jogos `R` e `T` exigem dois jogadores
-registados e diferentes; `C` e `B` aceitam convidados (`null`), mas exigem pelo
-menos um jogador registado. Um `uuid` repetido devolve o jogo existente com
-`200`, sem cobrar outra vez (D-44).
-
-`POST /api/internal/games/{uuid}/finish`:
-
-```json
-{
-  "winner_id": 1,
-  "end_reason": "captured",
-  "moves": [{ "from": 1, "to": 5, "path": [1, 5], "captured": [], "color": "white" }],
-  "player1_moves": 12,
-  "player2_moves": 11,
-  "ended_at": "2026-11-27T12:00:00Z"
-}
-```
-
-`winner_id` é `null` num empate e exige um `end_reason` de empate. O vencedor
-tem de ser um dos dois jogadores. Num único `DB::transaction`: atualização
-condicional atómica `PL -> E` (linhas afetadas verificadas), gravação de
-resultado/movimentos/tempo, Elo e atualização dos ranks para `R`/`T`, e prémio
-ou reembolso para `R`. Um segundo `finish` para um jogo já `E` devolve o
-resultado gravado com `200` e não altera nada (D-44). Um jogo `I` ou `PE` devolve
-`409`.
-
-A resposta inclui `data` (`GameResource`) e `settlement` com `winner_id`,
-`winner_nickname`, `rank_changes` (`before`, `after`, `delta`), `prize`,
-`refunds` e `balances`. Jogos `T` chamam o hook de bracket da Fase 4 dentro da
-mesma transação, mas não movem dinheiro: a entrada foi cobrada no registo do
-torneio.
-
-`POST /api/internal/games/{uuid}/cancel` muda `PE` ou `PL` para `I`, reembolsa
-as entradas de `R` com transações `game_refund` e é idempotente. Cancelar um
-jogo `E` devolve `409`.
-
-### Uso pelo servidor WebSocket (Fase 10)
-
-- `POST /api/internal/games` é chamado com `type: "C"`, `bot_level: null`,
-  `is_public: true` e `player1_id`/`player2_id` correspondentes às brancas e às
-  negras; convidados entram como `null`.
-- Só se persiste quando pelo menos um dos lados tem `id`; jogos entre dois
-  convidados não geram registo na API.
-- `POST /api/internal/games/{uuid}/finish` envia `moves` com
-  `{ from, to, path, captured, color }` por jogada e `player1_moves`/
-  `player2_moves` como contagem de meios-movimentos de cada cor.
-- `winner_id` é traduzido da cor vencedora; se o vencedor for convidado
-  (`id: null`) contra um jogador registado, a API não o consegue representar e o
-  fim não é gravado. O mesmo acontece a fins sem vencedor que não sejam um dos
-  motivos de empate conhecidos (por exemplo, ambos os lados abandonaram).
-  O servidor registra um aviso e mantém o resultado apenas em memória.
-- As chamadas são best-effort, com retries assíncronos por jogo; uma falha da
-  API nunca bloqueia a partida em curso.
-
-### Regras económicas e Elo
-
-- Ranked: entrada de `5 Coins` por jogador ao começar; vitória paga `2 × 5 = 10 Coins`
-  ao vencedor; empate devolve `5 Coins` a cada um; cancelamento devolve `5 Coins` a
-  cada um. A plataforma fica com `0 Coins`.
-- Exemplo de vitória com saldo `100 Coins`: jogador A `100 − 5 + 10 = 105 Coins`;
-  jogador B `100 − 5 = 95 Coins`.
-- Exemplo de empate com saldo `100 Coins`: ambos `100 − 5 + 5 = 100 Coins`.
-- Elo: `E = 1 / (1 + 10^((Rb − Ra)/400))`,
-  `novo = max(0, round(Ra + K × (S − E)))`, com `S = 1/0.5/0`.
-  Valores de `rank_initial`, `rank_k` e `ranked_entry_fee` vêm de `settings`.
-- Exemplo com ranks iguais (`1000`, `K = 32`): vitória dá `1016`/`984`; empate
-  mantém `1000`/`1000`.
-- Exemplo com ranks `800` e `1200`: `E ≈ 0,0909`; vitória do jogador de `800`
-  dá `round(800 + 32 × 0,9091) = 829` e `1171` ao adversário.
-- Arredondamento (D-46): `round()` do PHP (metade para cima em valor
-  absoluto), aplicado depois do cálculo e antes do limite mínimo `0`.
-- `game_entry`, `game_prize` e `game_refund` são tipos de transação com
-  `game_id`; `balance_after` é sempre o saldo depois da operação.
-
-## Administração (Phase 5)
-
-Base: `/api/admin`, autenticado (`auth:sanctum`), não bloqueado, role `A` (anónimo `401`, utilizador `U` com `403`).
-
-- `GET /api/admin/users` (lista paginada, filtros: search, role, blocked, deleted, rank_min/max, created_from/to, sort, direction)
-- `GET /api/admin/users/{id}` (detalhe + wallet balance, jogos/wins/draws/losses, torneios, últimas 10 transações/jogos)
-- `POST /api/admin/users` (cria utilizador; cria wallet; log `user_created`)
-- `PATCH /api/admin/users/{id}/block` (body `{reason}` obrigatório; revoga tokens; logs)
-- `PATCH /api/admin/users/{id}/unblock` (limpa campos de bloqueio; logs)
-- `PATCH /api/admin/users/{id}/role` (body `{role}` U|A; safeguards; logs)
-- `PATCH /api/admin/users/{id}/note` (body `{note}` nullable; logs)
-- `DELETE /api/admin/users/{id}` (soft delete + safeguards + revoga tokens; logs)
-- `POST /api/admin/users/{id}/restore` (logs)
-- `GET /api/admin/settings` / `PUT /api/admin/settings` (parcial; `fee_percent` e chaves desconhecidas rejeitadas; logs por chave)
-- `GET /api/admin/logs` (filtros admin_id, action, target_type, date_from/to)
-- `GET /api/admin/stats?from=&to=` (métricas agregadas; cache curto)
-- `GET /api/admin/ledger` (filtros; inclui `totals`)
-- `GET /api/admin/ledger/export` (CSV)
-- `GET /api/admin/ledger/reconciliation` (read-only)
-- `GET /api/admin/transactions/{id}`
-
-Safeguards: admin não se pode bloquear/eliminar/demover a si próprio; último admin activo protegido; utilizador com jogo em curso ou inscrição em torneio activo não pode ser eliminado (usar bloqueio). Eliminação é soft delete.
-
-## Fases futuras
-
-Motor de regras e jogo em tempo real (Fases 9–14) ficam fora deste ponto. O bracket de torneio já tem hook no fecho de jogos `T`.
-
-## Torneios (Fase 4)
-
-- `GET /api/tournaments` — público; lista paginada com filtros opcionais `status`.
-- `GET /api/tournaments/{id}` — público; detalhe, participantes e bracket.
-- `GET /api/users/me/tournaments` — autenticado; torneios em que o utilizador está inscrito.
-- `POST /api/tournaments/{id}/join` — autenticado; inscreve ou é idempotente, cobrando a entrada uma vez.
-- `DELETE /api/tournaments/{id}/join` — autenticado; retira inscrição aberta e reembolsa a entrada uma vez.
-
-Rotas administrativas protegidas por Sanctum, conta não bloqueada e role `A`:
-
-- `POST /api/admin/tournaments`
-- `PUT /api/admin/tournaments/{id}`
-- `POST /api/admin/tournaments/{id}/start`
-- `POST /api/admin/tournaments/{id}/cancel`
-
-A criação exige `name`, `entry_fee`, `max_players` (`4`, `8` ou `16`) e
-`prize_scheme`, além de permitir `starts_at`. O esquema deve somar `100 %`.
-Só pode iniciar um torneio completamente preenchido; no início, jogadores são
-semeados por rank e gerado um bracket com eliminação simples. Cancelamento antes
-do início reembolsa todas as entradas.
-
-Rotas internas protegidas por `X-Service-Token`:
-
-- `GET /api/internal/tournaments/{id}/next-matches`
-- `POST /api/internal/tournaments/{id}/matches/{match}/game`
-- `POST /api/internal/tournaments/{id}/matches/{match}/walkover`
-
-O fim de um jogo `T` avança o bracket na mesma transação do resultado. Jogos de
-torneio não cobram entrada nem atribuem prémio de jogo; prémios usam
-`tournament_prize` e cancelamentos/refusões usam `tournament_refund`.
-
-### Limitações observadas pelo frontend
-
-- `GET /api/players/{user}` não devolve `created_at`; a data de adesão pública
-  não está disponível. O perfil próprio pode obter essa data de `/api/users/me`.
-- `GET /api/users/me/games` devolve apenas jogos `E` e o filtro `result` aceita
-  apenas `won`, `lost` e `draw`; jogos interrompidos (`I`) não aparecem no
-  histórico nem podem ser filtrados por este endpoint.
-- `TournamentDetailResource` expõe `game_uuid` nos matches, mas não o `game_id`.
-  A rota de detalhe `/api/games/{game}` usa a chave primária do jogo, pelo que o
-  cliente não consegue criar um link de detalhe fiável a partir desse UUID.
-- `GET /api/users/me/tournaments` usa `TournamentResource`, que não inclui a
-  fase alcançada nem o prémio ganho. O cliente deriva esses valores do detalhe,
-  dos jogadores e do bracket quando esses dados existem.
-- O cálculo de prémios do bracket interpreta as percentagens não-finais como
-  pagamento por match e paga ao vencedor da final o saldo restante do pool.
-  Isto pode divergir da percentagem `champion` configurada; por exemplo, no
-  esquema semeado para 4 jogadores cada vencedor de semifinal recebe 30% e o
-  campeão recebe o restante 40%, apesar de `champion` estar configurado como
-  70%. O frontend mostra o esquema configurado, não altera os pagamentos.
-- A inscrição atribui o seed como `players_count + 1`; depois de uma saída, esse
-  valor pode repetir um seed ainda ocupado. O frontend apresenta os seeds
-  devolvidos pela API sem os corrigir.
+`result` é do ponto de vista de `player1`: `champion`, `advanced`,
+`eliminated`, `rematch` ou `unknown`. Em retries de um jogo terminado, a API
+reconstrói esse bloco e os prémios do razão sem repetir qualquer efeito
+financeiro.

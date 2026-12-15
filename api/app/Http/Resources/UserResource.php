@@ -24,6 +24,10 @@ class UserResource extends JsonResource
             'email' => $this->email,
             'role' => $this->role->value,
             'rank' => $this->rank,
+            'balance' => $this->when(
+                $viewer?->id === $this->id,
+                fn () => (int) ($this->wallet?->balance ?? 0),
+            ),
             'photo_url' => $this->photo_url,
             'created_at' => $this->created_at,
             'blocked' => $this->when(

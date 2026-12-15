@@ -9,6 +9,8 @@ use App\GameType;
 use App\Models\Game;
 use App\Models\Transaction;
 use App\Models\User;
+use App\TournamentMatchStatus;
+use App\TournamentStatus;
 use App\TransactionType;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -29,7 +31,7 @@ final class GameService
      * Create a game on behalf of the WebSocket server.
      *
      * @param  array<string, mixed>  $data
-     * @return array{game: Game, status: int}
+     * @return array{game: Game, status: int, settlement: array<string, mixed>}
      */
     public function createGame(array $data): array
     {
@@ -38,9 +40,12 @@ final class GameService
         $existing = Game::query()->where('uuid', $uuid)->first();
 
         if ($existing !== null) {
+            $game = $this->loadRelations($existing);
+
             return [
-                'game' => $this->loadRelations($existing),
+                'game' => $game,
                 'status' => 200,
+                'settlement' => ['balances' => $this->balancesFor($game)],
             ];
         }
 
@@ -84,9 +89,12 @@ final class GameService
                 $this->chargeEntries($game, $player1, $player2, $entryFee);
             }
 
+            $game = $this->loadRelations($game);
+
             return [
-                'game' => $this->loadRelations($game),
+                'game' => $game,
                 'status' => 201,
+                'settlement' => ['balances' => $this->balancesFor($game)],
             ];
         }, 3);
     }
@@ -173,6 +181,7 @@ final class GameService
                 // transaction. No money changes here because tournament entry
                 // fees were collected at registration.
                 $this->advanceTournamentBracket($freshGame, $settlement);
+                $this->addTournamentSettlement($freshGame, $settlement);
             }
 
             $settlement['balances'] = $this->balancesFor($freshGame);
@@ -260,7 +269,7 @@ final class GameService
             ]);
         }
 
-        if ($winnerId === null && ! $endReason->isDraw()) {
+        if ($winnerId === null && ! $endReason->isDraw() && $game->type !== GameType::Bot) {
             throw ValidationException::withMessages([
                 'winner_id' => 'Um vencedor nulo exige que o jogo tenha terminado por empate.',
             ]);
@@ -413,17 +422,103 @@ final class GameService
             $rankChanges[] = $this->rankChange($player, $side, $before, $after);
         }
 
+        $settlement = [
+            'winner_id' => $fresh->winner_id,
+            'winner_nickname' => $fresh->winner?->nickname,
+            'rank_changes' => $rankChanges,
+            'prize' => (int) $fresh->prize,
+            'refunds' => $refunds,
+            'balances' => $this->balancesFor($fresh),
+        ];
+
+        if ($fresh->type === GameType::Tournament) {
+            $this->addTournamentSettlement($fresh, $settlement, true);
+        }
+
         return [
             'game' => $fresh,
             'status' => 200,
-            'settlement' => [
-                'winner_id' => $fresh->winner_id,
-                'winner_nickname' => $fresh->winner?->nickname,
-                'rank_changes' => $rankChanges,
-                'prize' => (int) $fresh->prize,
-                'refunds' => $refunds,
-                'balances' => $this->balancesFor($fresh),
-            ],
+            'settlement' => $settlement,
+        ];
+    }
+
+    /**
+     * Add the API-authoritative bracket result to a tournament game settlement.
+     *
+     * @param  array<string, mixed>  $settlement
+     */
+    private function addTournamentSettlement(Game $game, array &$settlement, bool $rebuildPrizes = false): void
+    {
+        $match = $game->tournamentMatch()->with('tournament')->first();
+        if ($match === null) {
+            $settlement['tournament'] = [
+                'tournament_id' => null,
+                'match_id' => null,
+                'status' => null,
+                'champion_id' => null,
+                'round' => null,
+                'rematch_count' => null,
+                'tournament_prizes' => [],
+                'result' => 'unknown',
+            ];
+
+            return;
+        }
+
+        $tournament = $match->tournament;
+        $prizes = $settlement['tournament_prizes'] ?? [];
+
+        if ($rebuildPrizes) {
+            $prizes = Transaction::query()
+                ->where('tournament_id', $tournament->id)
+                ->where('type', TransactionType::TournamentPrize)
+                ->where('idempotency_key', 'like', '%:tournament-prize-'.$match->id.':'.$tournament->id)
+                ->get(['user_id', 'amount'])
+                ->map(fn (Transaction $transaction): array => [
+                    'user_id' => $transaction->user_id,
+                    'amount' => $transaction->amount,
+                    'round' => $match->round,
+                    'is_final' => $tournament->winner_id !== null,
+                ])
+                ->all();
+        }
+
+        $drawOrdinal = $game->isDraw()
+            ? Game::query()
+                ->where('tournament_match_id', $match->id)
+                ->where('status', GameStatus::Ended)
+                ->whereNull('winner_id')
+                ->where('id', '<=', $game->id)
+                ->count()
+            : null;
+
+        if ($drawOrdinal !== null && $drawOrdinal <= 2) {
+            $result = 'rematch';
+        } elseif ($match->status === TournamentMatchStatus::Ready) {
+            $result = 'rematch';
+        } elseif ($match->status === TournamentMatchStatus::Finished && $match->winner_id !== null) {
+            if ((int) $match->winner_id !== (int) $game->player1_id) {
+                $result = 'eliminated';
+            } elseif ($tournament->status === TournamentStatus::Finished) {
+                $result = 'champion';
+            } else {
+                $result = 'advanced';
+            }
+        } else {
+            $result = 'unknown';
+        }
+
+        $settlement['tournament_prizes'] = $prizes;
+        $settlement['tournament'] = [
+            'tournament_id' => $tournament->id,
+            'match_id' => $match->id,
+            'status' => $tournament->status->value,
+            'champion_id' => $tournament->winner_id,
+            'match_winner_id' => $match->winner_id,
+            'round' => $match->round,
+            'rematch_count' => $match->rematch_count,
+            'tournament_prizes' => $prizes,
+            'result' => $result,
         ];
     }
 

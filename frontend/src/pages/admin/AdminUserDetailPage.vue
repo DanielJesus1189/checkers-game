@@ -135,18 +135,18 @@ import PageHeader from '@/components/common/PageHeader.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatDateTime, formatInteger, formatTransactionStatus, formatTransactionType } from '@/lib/formatters'
+import { useCurrencyFormat } from '@/composables/useCurrencyFormat'
 import { getErrorMessage } from '@/lib/api-errors'
 import { adminRoleLabels, gameStatusLabels, gameTypeLabels } from '@/lib/labels'
 import { useAdminStore } from '@/stores/admin'
 import { useAPIStore } from '@/stores/api'
 import { useAuthStore } from '@/stores/auth'
-import { useSettingsStore } from '@/stores/settings'
 
 const route = useRoute()
 const store = useAdminStore()
 const apiStore = useAPIStore()
 const authStore = useAuthStore()
-const settingsStore = useSettingsStore()
+const { formatCoins } = useCurrencyFormat()
 const note = ref('')
 const savingNote = ref(false)
 const action = ref('')
@@ -163,7 +163,6 @@ const confirmDescription = computed(() => ({
   restore: 'A conta será restaurada.',
 }[action.value] ?? 'Confirma esta operação?'))
 const confirmLabel = computed(() => ({ unblock: 'Desbloquear', role: 'Alterar papel', delete: 'Eliminar', restore: 'Restaurar' }[action.value] ?? 'Confirmar'))
-const formatCoins = (amount) => `${formatInteger(amount)} ${settingsStore.currencySymbol || settingsStore.currencyName}`
 const number = (value) => formatInteger(value)
 
 const load = async () => {

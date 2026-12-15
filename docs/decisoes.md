@@ -10,15 +10,15 @@ Os valores por defeito vêm de `.agents/skills/checkers-phase-workflow/reference
 |---|---|---|---|
 | D-01 | Nome e símbolo da moeda | **Coins** (`Coins`), guardada como inteiro sem decimais | Valores inteiros eliminam erros de vírgula flutuante em saldos e prémios. |
 | D-02 | Taxa de câmbio | **1 € = 10 Coins** (`exchange_rate`) | Câmbio simples (10×) e permite a entrada ranked de 5 Coins, que corresponde a 0,50 €. |
-| D-03 | Comissão da plataforma | **10 %** (`fee_percent`), fixa pelo enunciado | É um requisito do enunciado, aplicado nos dois sentidos. |
+| D-03 | Comissão da plataforma | **10 % por omissão** (`fee_percent`), configurável nas definições | A mesma percentagem é aplicada aos depósitos e levantamentos; só afeta operações futuras. |
 
 ## Depósitos e levantamentos
 
 | ID | Decisão | Valor | Justificação |
 |---|---|---|---|
-| D-04 | Depósito | Jogador indica `value` em € (inteiro 1–99), tipo e referência; crédito = `value × exchange_rate × (1 − 0,10)` Coins; comissão registada = `value × exchange_rate × 0,10` Coins | A comissão é retida no momento do depósito e fica visível no livro-razão. |
-| D-05 | Levantamento | Jogador indica `value` em € (inteiro 1–99) a receber; débito = `ceil(value × exchange_rate / 0,9)` Coins; comissão = débito − `value × exchange_rate` | O arredondamento para cima garante os 10 % exatos sem criar frações de Coins nem saldo negativo. |
-| D-06 | Ordem no levantamento | Validar saldo → debitar dentro de `DB::transaction` → chamar o gateway → reverter o débito se o gateway falhar | O saldo fica bloqueado antes da chamada externa; a reversão mantém a carteira consistente. |
+| D-04 | Depósito | Jogador indica `value` em € (inteiro 1–99), tipo e referência; crédito = `floor(bruto × (100 − fee_percent) / 100)`; comissão = bruto − crédito | A comissão configurada é retida no depósito e fica visível no livro-razão. |
+| D-05 | Levantamento | Jogador indica `value` em € (inteiro 1–99) a receber; débito = `ceil(bruto × 100 / (100 − fee_percent))`; comissão = débito − bruto | O arredondamento para cima mantém montantes inteiros e o saldo não negativo. |
+| D-06 | Ordem no levantamento | Validar saldo → debitar dentro de `DB::transaction` → chamar o gateway → reverter apenas perante falha conhecida; resultado ambíguo mantém a transação pendente | O saldo fica reservado antes da chamada externa; uma resposta ambígua não pode causar reembolso indevido. |
 | D-07 | Limites por método de pagamento | Validados localmente antes da chamada ao gateway, segundo o Anexo A | Evita pedidos inválidos e dá mensagens de erro imediatas ao jogador. |
 
 ## Rank
@@ -106,8 +106,8 @@ Os valores por defeito vêm de `.agents/skills/checkers-phase-workflow/reference
 | D-36 | Arredondamento do depósito | `crédito = floor(valor_bruto × (100 − comissão%) / 100)`; comissão = bruto − crédito | Inteiros Coins sem fracções; auditoria reconcilia crédito + comissão com o valor bruto. |
 | D-37 | Arredondamento do levantamento | `débito = ceil(valor_bruto × 100 / (100 − comissão%))`; comissão = débito − bruto | Garante a comissão exacta sem criar saldo negativo; `9 €` debita `100 Coins`, `1 €` debita `12 Coins`. |
 | D-38 | Ordem e reversão no levantamento | Verificar saldo e debitar em `DB::transaction` antes do gateway; falha conhecida cria transação `reversal` com comissão `0` | O saldo fica reservado durante a chamada externa e a reversão é auditável. |
-| D-39 | Idempotência | Chave opcional guardada por utilizador como `{user_id}:{chave}`; repetir devolve a transação original e não repete o gateway | Evita duplos créditos/débitos em retries; chaves não são partilhadas entre jogadores. |
-| D-40 | Resultado do gateway | `201` conclui; `422` → `errors` + transação falhada/reversão; outros códigos → `503`; timeout → `503` com transação `pending` | O cliente recebe erros úteis; uma resposta ambígua nunca é reenviada automaticamente. |
+| D-39 | Idempotência | Chave opcional guardada por utilizador como `{user_id}:{chave}`; repetir a mesma operação e dados devolve a transação original sem repetir o gateway; reutilizar a chave noutra operação ou com payload diferente é rejeitado | Evita duplos créditos/débitos em retries; chaves não são partilhadas entre jogadores nem operações. |
+| D-40 | Resultado do gateway | Só `201` conclui; `422` rejeita; `5xx`, `408`, outras respostas `2xx` e falhas de ligação ficam `pending`; `4xx` definitivo devolve `503` e reverte levantamentos | Pedidos que podem ter sido processados não são repetidos automaticamente; o operador reconcilia os resultados ambíguos. |
 | D-41 | Limites de pedidos | Depósito `10/min`, levantamento `5/min`, por utilizador | Protege o gateway simulado e a carteira sem penalizar outros utilizadores. |
 | D-42 | Invariante do saldo | `wallets.balance` tem `CHECK (balance >= 0)` e só `WalletService` altera saldos | Defesa em profundidade: mesmo fora da aplicação não é possível saldo negativo. |
 
@@ -136,15 +136,15 @@ só acontece com `201`.
 
 | ID | Decisao | Valor | Justificacao |
 |---|---|---|---|
-| D-50 | `fee_percent` nao editavel | Mostrado no admin, mas `PUT /api/admin/settings` rejeita alteracoes; fixo pelo enunciado | Evita alterar retroativamente a regra de comissoes. |
-| D-51 | Settings editaveis (admin) | `currency_name`, `currency_symbol`, `exchange_rate`, `ranked_entry_fee`, `rank_k`, `rank_initial`, `game_clock_seconds`, `reconnect_grace_seconds` | Apenas estes campos sao alteraveis; alteracoes afetam apenas operacoes futuras. |
+| D-50 | `fee_percent` editável | Administrador pode alterar `fee_percent` em `PUT /api/admin/settings`, entre `0` e `99` | A comissão inicial é 10 %; a configuração afeta apenas operações futuras. |
+| D-51 | Settings editáveis (admin) | `currency_name`, `currency_symbol`, `exchange_rate`, `fee_percent`, `ranked_entry_fee`, `rank_k`, `rank_initial`, `game_clock_seconds`, `reconnect_grace_seconds` | Apenas estes campos são alteráveis; alterações afetam apenas operações futuras. |
 | D-52 | Safeguards de utilizador | Admin nao pode bloquear/eliminar/demover-se a si proprio; ultimo admin ativo protegido; utilizador com jogo em curso (`PE`/`PL`) ou inscricao em torneio ativo nao pode ser eliminado (bloquear em alternativa); eliminacao e soft delete | Protege integridade operacional. |
 | D-53 | Auditoria admin | Toda acao de escrita admin cria registo em `admin_logs` (quem/o que/alvo/old-new/ip/timestamp), append-only | Rastreabilidade das operacoes administrativas. |
-| D-54 | Reconciliation (ledger) | Verifica (a) soma de transacoes completadas == saldo da wallet, (b) cadeia `balance_after` coerente por utilizador (ordem `created_at,id`) | Deteccao de inconsistencias; endpoints read-only. |
+| D-54 | Reconciliação do livro-razão | Verifica saldo e cadeia `balance_after`; inclui levantamentos pendentes (débito reservado) e identifica pagamentos pendentes para reconciliação manual | Não declara o ledger íntegro enquanto houver resultados de gateway por confirmar. |
 | D-55 | Definicao de "ativo" em stats | Utilizador ativo na janela = jogou jogo terminado/interrompido na janela ou teve transacao na janela (aproximacao) | Metricas operacionais para dashboard admin. |
 | D-56 | Foto de perfil | `photo_url` guarda apenas o basename no disco public em `photos/` e é servido em `/storage/photos/` pela API | Mantem URLs simples, eliminacao segura de ficheiros anteriores e compatibilidade Lab 06. |
 | D-57 | Codigos de papel | `A` (admin) e `U` (utilizador) | Alinha o enum de utilizador com os enums letter-coded do projecto e o Lab 06. |
-| D-58 | Token no frontend | O token Sanctum fica em `localStorage` sob `token` | Mantém a sessão após reload e permite restaurar o utilizador antes da primeira navegação. |
+| D-58 | Token no frontend | O token Sanctum fica em `sessionStorage` sob `token` | Mantém a sessão durante a navegação e reload do separador, sem partilhar a autenticação entre separadores. |
 | D-59 | Autorizacao de utilizadores | Controller actions usam `#[Authorize]`; `/api/admin/*` continua protegido por `role:admin` | Combina a sintaxe Lab 06 com a protecao administrativa existente do projecto. |
 
 ## Decises de idioma e moeda (2026)
@@ -153,7 +153,7 @@ só acontece com `201`.
 |---|---|---|---|
 | D-60 | Idioma da aplicao | **Portugus (Portugal, pt-PT)** em toda a UI, mensagens de erro/validao da API e WebSocket, dados semeados e documentao de utilizador | Consistncia para o pblico-alvo e entrega acadmica em PT; termos normalizados em docs/glossario.md. |
 | D-61 | Locale tcnico | APP_LOCALE=pt_PT, APP_FALLBACK_LOCALE=pt_PT, APP_FAKER_LOCALE=pt_PT; ficheiros lang/pt_PT/* e lang/pt_PT.json | Mensagens de framework (validao, auth, paginao, erros JSON) em pt-PT; Carbon/Faker validados no ambiente de desenvolvimento. |
-| D-62 | Nome da moeda virtual | **Coins** (singular **1 Coin**), smbolo/nome de apresentao Coins; sem abreviatura "DC" | Remove a ambiguidade com "dama" (pea promovida) e simplifica a leitura; valores continuam inteiros. |
+| D-62 | Nome da moeda virtual | Nome e símbolo apresentados são lidos de `currency_name` e `currency_symbol` nas definições; sem abreviatura "DC" | Evita fixar o texto monetário na interface e remove a ambiguidade com "dama"; valores continuam inteiros. |
 | D-63 | Formatos de apresentao | Datas/nmeros com Intl pt-PT (dd/mm/aaaa, 24 h); euros como 9,00 ; montantes como 90 Coins | Formatao consistente com pt-PT sem dependncias extra; timestamps guardados em UTC. |
 
 ## Decisões da Fase 9 (regras do jogo)
@@ -193,13 +193,15 @@ configuráveis.
 - D-82: O emparelhamento Ã© puro (services/matchmaking.js): primeiro par compatÃ­vel por menor diferenÃ§a de rank, desempate por maior tempo de espera; janela = MATCH_RANK_WINDOW + floor(waited/matchWindowStepSeconds)*MATCH_WINDOW_STEP.
 - D-83: O jogo ranked Ã© criado em memÃ³ria como starting e sÃ³ passa a playing depois de a API confirmar o POST /internal/games. O journal.json Ã© escrito (atÃ³mico) antes da chamada de criaÃ§Ã£o.
 - D-84: Falha definitiva de criaÃ§Ã£o (4xx, exceto 408/429) nÃ£o cobra (transacÃ§Ã£o atÃ³mica na API); o lado com saldo insuficiente (422) recebe erro e o outro volta Ã  fila com joinedAt preservado.
-- D-85: Falha ambÃ­gua de criaÃ§Ã£o (timeout/5xx/rede) tenta POST /internal/games/{uuid}/cancel com o mesmo UUID; se nÃ£o confirmar, enfileira cancelamento durÃ¡vel no outbox e notifica ambos com anked_unavailable.
+- D-85: Falha ambÃ­gua de criaÃ§Ã£o (timeout/5xx/rede) tenta POST /internal/games/{uuid}/cancel com o mesmo UUID; se nÃ£o confirmar, enfileira cancelamento durÃ¡vel no outbox e notifica ambos com
+anked_unavailable.
 - D-86: outbox.json guarda finish/cancel durÃ¡veis (temp+rename). Worker com backoff exponencial limitado por API_RETRY_MAX_BACKOFF_SECONDS. 404/409 em cancel sÃ£o sucesso; 404/409/422 em finish vÃ£o para dead-letter com log.
 - D-87: journal.json regista jogos ranked em curso; no arranque cada entrada gera cancel server_restart no outbox (refund/limpeza idempotente) e Ã© removida.
 - D-88: game-over ranked inclui settlement:'pending'; game-settled/wallet-updated sÃ£o emitidos por jogador quando a API confirma o finish.
 - D-89: is_public:true nos jogos ranked para compatibilidade futura com espectadores (Fase 12). Jogos ranked nÃ£o aparecem no lobby casual.
 - D-90: Gap API â€” abandono bilateral sem vencedor nÃ£o tem end_reason aceite pela API. Workaround: finish ranked envia draw_agreed com winner_id:null para reembolso, mantendo bandoned em memÃ³ria/UI. Requer normalizaÃ§Ã£o futura na API.
-- D-91: GET /api/settings/public jÃ¡ expÃµe anked_entry_fee (e outros campos); o contrato de exemplo em docs/contrato-api.md estÃ¡ desactualizado (gap documental, sem alteraÃ§Ã£o de rota).
+- D-91: GET /api/settings/public jÃ¡ expÃµe
+anked_entry_fee (e outros campos); o contrato de exemplo em docs/contrato-api.md estÃ¡ desactualizado (gap documental, sem alteraÃ§Ã£o de rota).
 
 
 ## Fase 12 — Espectadores
@@ -210,3 +212,28 @@ configuráveis.
 - D-95: `live-games` e `spectators-update` são throttled (máx. 1/s). Lista inclui apenas jogos públicos em `playing` (ranked sempre público), ordenada por espectadores desc e início mais recente.
 - D-96: Jogos terminados permanecem assistíveis enquanto estão na janela de retenção em memória (5 min). Depois disso `watch-game` devolve `game_not_found` e o frontend encaminha para detalhe público da API.
 - D-97: Sem chat/replay/bot/tournaments nesta fase; payload/lista são genéricos (`type`, campos públicos) para reutilizar em jogos de torneio (Fase 14).
+
+
+## Decis?es da Fase 13 (bot)
+
+| ID | Decis?o | Valor | Justifica??o |
+|---|---|---|---|
+| D-98 | Bot n?o ? utilizador | Sem `users`/wallet/rank/entrada/pr?mio; seat `isBot:true`, `botLevel`, `id:null` | Requisito: pr?tica sem impacto econ?mico/ranking. |
+| D-99 | N?veis simples | N?vel 1 aleat?rio; N?vel 2 greedy (captura/promo??o/evitar recaptura imediata simples) + 10% aleat?rio | Bot simples por desenho; sem search tree/threads. |
+| D-100 | Rel?gio s? no humano | Bot joga por atraso `BOT_DELAY_MIN_MS..MAX_MS` (default 500-1200ms), n?o consome rel?gio | Requisito; evita timeouts artificiais do bot. |
+| D-101 | Persist?ncia bot | S? quando humano registado: `type:B`, `bot_level`, `winner_id` humano ou `null` (bot ganhou/empate); convidados n?o persistem | Hist?rico ?til sem criar utilizador bot. |
+| D-102 | API bot win | `GameService.resolveWinner` permite `winner_id null` + motivo n?o-empate apenas para `type=B`; `GameResource/Model.isDraw` tratam isso como derrota do humano | API exigia draw reason para winner null; fix m?nimo compat?vel. |
+| D-103 | Mem?ria apenas | Jogos bot n?o usam journal ranked nem outbox money; perdem-se no restart | Sem dinheiro/rank; simplicidade. |
+
+
+## Decisoes da Fase 14 (torneios tempo real - base)
+
+| ID | Decisao | Valor | Justificacao |
+|---|---|---|---|
+| D-104 | Coordenador WS | Feed interno de eventos administrativos com polling de reconciliação (`TOURNAMENT_POLL_SECONDS`); desativado por omissão (`TOURNAMENTS_REALTIME_ENABLED=false`) | Informa start/cancel sem ligação persistente API→WS e mantém recuperação por polling. |
+| D-105 | Confirmação de presença | Janela `MATCH_CHECKIN_SECONDS` (120 s por omissão), uma presença por identidade (vários separadores contam uma vez), apenas participantes registados | Evita bloqueios e duplicação de presenças. |
+| D-106 | Início de jogo | WS cria jogo `T` público com UUID e associa-o à partida pela API; só inicia o relógio após confirmação de ambas as operações | Idempotência e API como fonte de verdade. |
+| D-107 | Falta de comparência | Uma presença vence; sem presenças, vence a melhor cabeça de série (menor seed), desempate por id menor; a API aplica o resultado | Regra determinística sem o WS alterar o quadro. |
+| D-108 | Empates em torneios | Propostas de empate desativadas; desforra, avanço, eliminação e prémios são decididos pela API após o finish | API controla quadro, rank e prémios. |
+| D-110 | Eventos administrativos | Tabela append-only `tournament_events`; feed interno paginado por cursor `after_id`, com eventos `started` e `cancelled` | Notifica o WS sem adicionar dependências de mensageria. |
+| D-109 | Restart | O journal enfileira um finish `draw_agreed` com `winner_id: null` para a API reabrir a partida como desforra; o finish fica durável no outbox antes de remover o journal. | O estado da partida é perdido no restart; é um resultado de recuperação explícito, não a reprodução das jogadas interrompidas. Falhas definitivas permanecem em dead-letter para reconciliação, sem anunciar settlement. |

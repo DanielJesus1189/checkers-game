@@ -24,7 +24,7 @@ final class PaymentReference implements ValidationRule
         $valid = match ($this->type) {
             PaymentType::Mbway => (bool) preg_match('/^9\d{8}$/', $value),
             PaymentType::Paypal => filter_var($value, FILTER_VALIDATE_EMAIL) !== false,
-            PaymentType::Iban => (bool) preg_match('/^[A-Z]{2}\d{23}$/', $value),
+            PaymentType::Iban => (bool) preg_match('/^[A-Za-z]{2}\d{23}$/', $value),
             PaymentType::Mb => (bool) preg_match('/^\d{5}-\d{9}$/', $value),
             PaymentType::Visa => (bool) preg_match('/^4\d{15}$/', $value),
         };

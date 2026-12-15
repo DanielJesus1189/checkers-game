@@ -63,7 +63,7 @@ Termos oficiais da interface e das mensagens do projeto. Usar de forma consisten
 
 ## Notas
 
-- **Moeda:** o nome é **Coins** (singular: **1 Coin**). Os montantes escrevem-se como `90 Coins`. Nunca usar "Coins", "Coin" ou a abreviatura "Coins".
+- **Moeda:** o valor inicial de `currency_name` e `currency_symbol` é **Coins** (singular apresentado como **1 Coin**). A interface lê o nome e o símbolo das definições e usa `CurrencyAmount`; não fixa rótulos monetários no código. Nunca usar DC ou Dama Coins.
 - **"Dama"** é a peça promovida (rei) no jogo de damas; a moeda nunca usa essa palavra.
 - **Formato:** idioma `pt-PT`; datas e horas com `Intl.DateTimeFormat('pt-PT')` (dd/mm/aaaa, 24 h); números com `Intl.NumberFormat('pt-PT')`; valores monetários em euros como `9,00 €`. Timestamps guardados em UTC; só a apresentação muda.
 - **Identificadores técnicos** (código, rotas, campos JSON, nomes de eventos, códigos de erro, colunas BD, nomes de ficheiros, variáveis de ambiente) permanecem em inglês.

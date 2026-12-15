@@ -52,8 +52,11 @@ Atualizado a cada tarefa. Uma fase só fecha quando todos os critérios de concl
 - [x] `GET /api/wallet` e `GET /api/wallet/transactions` com filtros e paginação
 - [x] `POST /api/wallet/deposit` e `POST /api/wallet/withdraw` com gateway simulado
 - [x] Validação local das cinco referências e do valor inteiro 1–99
+- [x] `fee_percent` configurável pelas definições (0–99 %; valor inicial 10 %)
 - [x] Idempotência por utilizador e reconciliação manual de respostas ambíguas
-- [x] Saldo debitado atomicamente antes do gateway; reversão em falhas conhecidas
+- [x] Saldo debitado atomicamente antes do gateway; reversão em falhas conhecidas e pendentes ambíguas sem retry automático
+- [x] Comando `payments:reconcile` conclui/reverte pendentes após confirmação manual no gateway
+- [x] Retries idempotentes não repetem chamadas ao gateway nem duplicam crédito/reversão
 - [x] Seeders de configurações e carteiras coerentes com o livro-razão
 - [x] Testes Pest de serviços, endpoint, depósitos, levantamentos, referências e coerência dos seeders
 - [x] Contrato da API, modelo de dados e decisões actualizados
@@ -63,6 +66,10 @@ Atualizado a cada tarefa. Uma fase só fecha quando todos os critérios de concl
 mantém o contrato do Anexo A e mapeia esse código para `503`, sem creditar o
 depósito e revertendo o levantamento. Os testes com `Http::fake` cobrem os fluxos
 `201`, `422`, `5xx` e timeout.
+
+**Verificação desta revisão:** `php artisan test --compact` (197 testes), Pint e
+migração/seeding numa base SQLite em memória passaram. A suite cobre também
+recuperação de pagamentos pendentes, livro-razão, exportação e estatísticas.
 
 ## Fase 03 — API: jogos e histórico
 
@@ -105,9 +112,11 @@ criação ranked `201`, finish `200`, retry de finish `200`, cancel depois de
 - [x] Layout responsivo, navbar, saldo e menu mobile
 - [x] Login, registo, perfil, password e páginas 403/404
 - [x] Wallet com previews, validação, confirmação e idempotência
-- [x] Histórico paginado com filtros, tabela/cards, estados de loading/empty/error
+- [x] Carteira com formulários de depósito/levantamento, cinco métodos, previews inteiros e confirmação
+- [x] Histórico paginado e filtrável com montantes, comissões, euros, estado e referências mascaradas
 - [x] Checklist manual em `docs/qa-frontend.md`
 - [x] Lint e build do frontend passam
+- [~] QA manual do gateway/carteira no browser e reconciliação admin pendentes
 
 ## Fase 07 — Frontend: histórico, leaderboard e torneios
 
@@ -134,10 +143,10 @@ criação ranked `201`, finish `200`, retry de finish `200`, cancel depois de
 - [x] Gestão de utilizadores com pesquisa, filtros, ordenação, paginação, criação, detalhe, bloqueio, alteração de papel, nota, eliminação lógica e restauro.
 - [x] Gestão de torneios com criação/edição, esquema de prémios, início apenas com lotação completa e cancelamento confirmado.
 - [x] Definições com validação, confirmação, descarte e atualização das definições públicas após guardar.
-- [x] Livro-razão com filtros, totais, exportação CSV autenticada, detalhe de transação e reconciliação.
+- [x] Livro-razão com filtros, totais, exportação CSV autenticada, detalhe de transação e reconciliação de pendentes.
 - [x] Registo de auditoria paginado e apenas de leitura; estado administrativo limpo no logout.
 - [~] QA manual no browser e nos fluxos de administrador/jogador pendente.
-- [~] Séries diárias, exportação CSV filtrada, papel na criação e logs de torneios dependem de gaps da API.
+- [~] Séries diárias, papel na criação e logs de torneios dependem de gaps da API; o livro-razão e a exportação filtrada usam as transações atuais.
 - [~] Inconsistência entre validação e pagamento das percentagens de prémios; registada em `docs/qa-frontend.md`.
 
 ## Fase 09 — Regras hardcoded do jogo
@@ -189,10 +198,10 @@ para o estado do servidor WebSocket, em estilo Lab 05.
 - [~] Fase 08 — Frontend: painel de administração (implementação feita; gaps da API e QA manual pendentes)
 - [x] Fase 09 — Regras hardcoded das Damas portuguesas
 - [x] Fase 10 — WebSockets: jogo casual
-- [ ] Fase 11 — WebSockets: ranked e integração com a API
-- [ ] Fase 12 — Espectadores
-- [ ] Fase 13 — Jogo contra bot
-- [ ] Fase 14 — Torneios em tempo real
+- [~] Fase 11 — WebSockets: ranked e integração com a API (implementação base; QA manual e reconciliação pendentes)
+- [~] Fase 12 — Espectadores (implementação base; QA manual pendente)
+- [~] Fase 13 — Jogo contra bot (implementação base; QA manual pendente)
+- [~] Fase 14 — Torneios em tempo real (API, WS e UX base implementados; QA manual de quatro jogadores e ledger pendentes)
 - [ ] Fase 15 — Fecho: dados, deploy, relatório e apresentação
 
 ## Localização global pt-PT / Coins
@@ -203,25 +212,28 @@ para o estado do servidor WebSocket, em estilo Lab 05.
 - [x] Seeders e fábricas usam nomes e conteúdo de demonstração em pt-PT.
 - [x] Frontend e WebSocket apresentam texto visível em pt-PT; identificadores e contratos técnicos permanecem inalterados.
 - [x] README documenta o arranque com `composer run dev` e `npm run dev` nos outros serviços.
-- [x] Testes da API (171), lint e testes do WebSocket; ESLint sem correção automática, Oxlint e build do frontend.
+- [x] Suite API (197 testes) e WebSocket (82 testes); Pint, lint do WebSocket, lint e build do frontend.
 - [~] QA no browser: home e torneios públicos verificados; falta percorrer autenticação, carteira, histórico, ranking, fluxos de torneio e layouts móveis.
 
-### Fase 11 â€” Jogos competitivos
-- Estado: implementada (base)
-- Data: 2026-12-14
-- Notas:
-  - Matchmaking ranked no WebSocket (anked-queue/anked-cancel) com janela de rank progressiva e validaÃ§Ã£o de token/saldo/bloqueio na API.
-  - InÃ­cio ranked sÃ³ apÃ³s POST /api/internal/games confirmado; journal durÃ¡vel antes do create; cores aleatÃ³rias; is_public:true.
-  - LiquidaÃ§Ã£o durÃ¡vel com outbox.json + worker de retry; game-over com settlement:pending; game-settled/wallet-updated apÃ³s confirmaÃ§Ã£o API.
-  - RecuperaÃ§Ã£o de crash: journal reencaminha para cancel server_restart; outbox reprocessado.
-  - Frontend: pÃ¡gina /games/ranked (auth), navbar â€œCompetitivoâ€, badges de entrada/prÃ©mio/liquidaÃ§Ã£o, handlers de fila/settlement.
-  - Testes WS: matchmaking unitÃ¡rio + integraÃ§Ã£o ranked (queue/start/422/ambÃ­guo/finish settlement). Suite completa passa excepto 	est/connection.test.js isolado que depende da API real devolver 401 (ambiente sem API).
-- DecisÃµes: D-81 a D-91
-- PendÃªncias:
-  - Gap API: abandono bilateral sem vencedor nÃ£o Ã© representÃ¡vel (workaround draw_agreed no finish ranked).
-  - Gap documental: docs/contrato-api.md nÃ£o lista anked_entry_fee no exemplo de settings pÃºblicas (API jÃ¡ expÃµe).
-  - QA manual browser completa (dois browsers) e reconciliaÃ§Ã£o admin/ledger nÃ£o executadas neste ambiente.
+### Fase 14 — torneios em tempo real (2026-12-15)
 
+- [x] API: `next-matches` enriquecido com torneio, participantes, rank, seeds, rematch, status e UUID do jogo.
+- [x] API: walkover validado, transacional e idempotente; avanço/prémios/campeão aplicados pelo serviço de bracket.
+- [x] API: feed interno `tournament-events` com cursor `after_id` para start/cancel administrativos.
+- [x] API: settlement de jogos `T` inclui resultado do torneio, vencedor da partida, prémios e reconstrução idempotente.
+- [x] WS: feed de eventos com polling de reconciliação; outbox/journal processa finish e walkover com falhas recuperáveis.
+- [x] WS: settlement pessoal emite ranks, prémios e saldo apenas depois da confirmação da API.
+- [x] Frontend: banner de presença e prazo, estados de ronda/desforra, bracket em tempo real, check-in na página e contexto de assistir.
+- [x] Testes: 197 testes API e 82 testes WS; cobrem pagamentos, feed, next-matches, walkover, rematches, settlement, dead-letter e retry do cursor.
+- [ ] QA manual com quatro jogadores, espectador e admin; restart do WS contra a API em execução; reconciliação do ledger admin.
+- [x] Coordenador continua desativado por omissão: `TOURNAMENTS_REALTIME_ENABLED=false`.
+
+### Fase 11 — Jogos competitivos
+- Estado: implementada (base); QA manual pendente.
+- Matchmaking, validação de identidade/saldo na API e início só após cobrança confirmada.
+- Journal/outbox duráveis; settlement e `wallet-updated` dependem da confirmação da API.
+- Suite WebSocket completa: 82 testes passam; lint passa.
+- Pendências: QA manual em dois browsers e reconciliação do ledger admin.
 
 ### Fase 12 — Espectadores
 - Estado: implementada (base)

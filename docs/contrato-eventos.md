@@ -1,6 +1,6 @@
 # Contrato de eventos Socket.IO
 
-Versão: Fase 10 (jogo casual). Servidor local: `http://localhost:3001`.
+Versão: Fase 14 (jogo em tempo real e torneios). Servidor local: `http://localhost:3001`.
 Os nomes são kebab-case. O servidor é a autoridade do jogo e não confia em
 identidades, tabuleiros ou resultados enviados pelo cliente.
 
@@ -20,7 +20,7 @@ O frontend cria o Socket.IO com:
 ```js
 {
   auth: {
-    token: localStorage.getItem('token') || null,
+    token: sessionStorage.getItem('token') || null,
     guestKey: sessionStorage.getItem('checkers.guestKey') || null,
   }
 }
@@ -222,23 +222,27 @@ As regras estão hardcoded em `websockets/state/game.js`, com o auxiliar puro
 cliente filtra os `path` recebidos em `legalMoves` por prefixo para realçar
 destinos e guiar capturas múltiplas, sem calcular regras.
 
-## Fase 11 â€” jogos competitivos (ranked)
+## Fase 11 — jogos competitivos (ranked)
 
-Eventos cliente->servidor: anked-queue {}, anked-cancel {}.
-Eventos servidor->cliente: queue-joined {entryFee,rank,windowSize}, queue-update {waitedSeconds,windowSize}, queue-left {reason}, match-found {gameId}, game-over inclui settlement:'pending' para ranked, game-settled (payload pessoal com ranks/balance/you), wallet-updated {balance}.
-Snapshot ranked acrescenta: 	ype, entryFee, prize, settlement, settlementInfo.
-Erros novos: anked_disabled, anked_requires_login, lready_queued, anked_insufficient_balance, anked_unavailable, anked_cannot_cancel, locked.
+Eventos cliente->servidor: `ranked-queue {}` e `ranked-cancel {}`.
+Eventos servidor->cliente: `queue-joined { entryFee, rank, windowSize }`,
+`queue-update`, `queue-left`, `match-found { gameId }`, `game-over`,
+`game-settled` e `wallet-updated { balance }`.
 
-InÃ­cio: validar token na API (GET /internal/auth/verify), verificar saldo/rank/bloqueio; matching por janela de rank (MATCH_RANK_WINDOW, MATCH_WINDOW_STEP, MATCH_WINDOW_STEP_SECONDS); criar jogo starting em memÃ³ria; escrever journal.json (atÃ³mico) antes do create; chamar POST /api/internal/games com o mesmo UUID; sÃ³ arrancar apÃ³s sucesso. Falha definitiva 4xx (exceto 408/429) nÃ£o cobra: 422 insuficiente notifica o lado afetado e reencaminha o outro com joinedAt preservado. Falha ambÃ­gua: tenta POST /api/internal/games/{uuid}/cancel com o mesmo UUID; se nÃ£o confirmar, enfileira cancel durÃ¡vel e notifica anked_unavailable.
+O jogo só começa depois de a API confirmar a cobrança em
+`POST /api/internal/games`. O saldo actualizado chega na resposta da API e só
+então é emitido como `wallet-updated`. No fim, `game-over` pode indicar
+`settlement: 'pending'`; `game-settled` e o saldo final só são enviados depois
+de a API confirmar o finish.
 
-LiquidaÃ§Ã£o: outbox.json (escrita atÃ³mica temp+rename) com finish/cancel; journal removido sÃ³ apÃ³s enqueue durÃ¡vel. Worker com backoff exponencial (cap API_RETRY_MAX_BACKOFF_SECONDS). Finish 404/409/422 = dead-letter (log/manual). Cancel 404/409 = concluÃ­do. game-over imediato com settlement:'pending'; game-settled/wallet-updated quando API confirma.
+Os finishes e cancelamentos usam outbox durável com retry. O journal só é
+removido depois do registo durável no outbox. Após reinício, jogos ranked
+interrompidos são encaminhados para cancelamento idempotente; falhas definitivas
+de finish ficam em dead-letter e exigem revisão, sem settlement anunciado.
 
-RecuperaÃ§Ã£o: no arranque, entradas de journal.json geram cancel server_restart no outbox e sÃ£o removidas; outbox.json Ã© reprocessado.
-
-DiferenÃ§as vs casual: login obrigatÃ³rio, sem lobby/create/join/cancel manual, is_public:true, settlement pendente/confirmado, persistÃªncia durÃ¡vel.
-
-Gap conhecido: a API nÃ£o aceita winner_id:null com end_reason:'abandoned'; workaround ranked envia draw_agreed no finish (reembolso) mantendo bandoned na UI/memÃ³ria.
-
+Erros ranked: `ranked_disabled`, `ranked_requires_login`, `already_queued`,
+`already_in_game`, `ranked_insufficient_balance`, `ranked_unavailable`,
+`blocked`, `not_joined` e `rate_limited`.
 
 ## Fase 12 — Espectadores
 
@@ -296,3 +300,79 @@ Ordenação: mais espectadores desc, depois início mais recente.
 | `already_player` | o espectador já participa no jogo |
 | `too_many_spectators` | limite de espectadores do jogo atingido |
 | `too_many_watching` | limite de jogos assistidos pela identidade atingido |
+
+
+## Fase 13 - jogo contra bot (simples)
+
+Evento cliente -> servidor:
+
+- `create-bot-game { level: 1|2, color: 'white'|'black'|'random', clockSeconds?, isPublic? }`
+  - cria um jogo `type:'bot'` imediatamente em estado `playing`.
+  - valida??o igual a `create-game` (cor/clock/isPublic), `level` s? 1 ou 2.
+  - rate limit igual a `create-game`; aplica `already_in_game`.
+  - se exceder `MAX_BOT_GAMES` (default 10) devolve `server_busy`.
+
+Comportamento:
+- O bot n?o ? utilizador (sem id/wallet/rank/entrada/pr?mio). Joga apenas caminhos de `getLegalMoves` pelo mesmo caminho normal (`playMove`).
+- N?vel 1 (F?cil): escolha aleat?ria. N?vel 2 (Normal): prefere capturas/promo??es/evitar recaptura imediata simples, com ~10% de jogadas aleat?rias.
+- O bot move ap?s atraso aleat?rio `BOT_DELAY_MIN_MS..BOT_DELAY_MAX_MS` (default 500-1200ms, 0 em testes). Atraso n?o conta no rel?gio.
+- Rel?gio s? para o humano; bot n?o tem rel?gio. Timeout do humano termina com `timeout` e vit?ria do bot.
+- Desist?ncia do humano termina normalmente (`resigned`). Se o humano desconectar, aplica-se o grace period normal e no fim perde por `abandoned`.
+- Proposta de empate ao bot: bot responde ap?s atraso; aceita se a pol?tica de empate o permitir, caso contr?rio emite `draw-declined`.
+- Bot nunca prop?e empate nem desiste.
+- Jogos bot s?o p?blicos por defeito (`isPublic:true`) mas podem ser privados (`isPublic:false`) como casual.
+- Jogos bot existem s? em mem?ria e perdem-se no restart do servidor.
+
+Snapshot / live:
+- `game.type` pode ser `bot`.
+- `players.white/black` inclui `isBot:boolean` e `botLevel:number|null` (1/2 quando bot).
+- `legalMoves` s? para o humano no seu turno; espectadores n?o recebem `legalMoves`.
+
+Persist?ncia (s? humano registado):
+- in?cio: `POST /api/internal/games` com `type:'B'`, `uuid`, `player1_id/player2_id` conforme cores, `bot_level`, `is_public`.
+- fim: `POST /api/internal/games/:uuid/finish` com `winner_id` = id do humano quando ganhou, ou `null` quando o bot ganhou/empate; `end_reason` normal.
+- convidados n?o s?o persistidos. Sem entrada, sem pr?mio, sem rank, sem journal ranked.
+
+Novos c?digos de erro:
+- `server_busy` - limite de jogos contra bot atingido.
+
+
+## Fase 14 - torneios (tempo real, base)
+
+Cliente -> servidor:
+- tournament-subscribe { tournamentId }
+- tournament-unsubscribe { tournamentId? }
+- tournament-checkin { tournamentId, matchId }
+
+Servidor -> cliente:
+- my-tournament-matches [ { tournamentId, tournamentName, matchId, round, roundLabelKey, opponent{nickname,rank}, deadlineAt, serverNow, rematch, yourColor } ]
+- tournament-match-ready (mesma forma)
+- tournament-match-update { tournamentId, matchId, checkedIn:['you'|'opponent'] }
+- tournament-match-start { tournamentId, matchId, gameId }
+- tournament-walkover { tournamentId, matchId, winner:'you'|'opponent', reason }
+- tournament-advanced { tournamentId, ... }
+- tournament-eliminated { tournamentId, ... }
+- tournament-finished { tournamentId, champion{nickname}, youAreChampion, prize }
+- tournament-cancelled { tournamentId }
+- tournament-bracket { tournamentId, status, bracket, champion }
+
+Regras:
+- Coordenador WS desativado por omissao (TOURNAMENTS_REALTIME_ENABLED=false).
+- WS nunca altera dinheiro/rank/bracket; API e source of truth.
+- Jogos de torneio: type tournament, publicos, sem draw-offer (draw_not_allowed), snapshot inclui tournament{id,name,round,roundLabel,rematch}.
+- Check-in so para jogadores registados do match; already_in_game se tiver outro jogo ativo.
+- Start: POST /api/internal/games (type T, uuid) + POST /api/internal/tournaments/{id}/matches/{match}/game, idempotente.
+- Walkover por deadline: 1 presente ganha; nenhum -> maior seed (fallback id menor). Rota interna walkover; falha ambigua enfileira outbox.
+- Restart: journal de torneio enfileira finish draw_agreed/winner null (workaround API) no arranque.
+
+Erros novos: `tournaments_disabled`, `match_not_found`, `match_not_ready`, `deadline_passed`, `too_many_subscriptions`, `already_in_game`, `not_a_player`, `invalid_payload`, `rate_limited`, `draw_not_allowed`.
+
+### Sincronização e liquidação
+
+- O coordenador consome `GET /api/internal/tournament-events?after_id={cursor}` para receber as alterações administrativas `started` e `cancelled`; polling da lista pública de torneios `in_progress` continua como reconciliação.
+- O feed é interno e autenticado por `X-Service-Token`. O cursor persistente é por id crescente e só avança depois da reconciliação do evento; a API limita cada resposta a 100 eventos. Falhas ao atualizar o torneio mantêm o evento para nova tentativa.
+- O `settlement` de `game-settled` para jogos `tournament` inclui `tournament: { tournament_id, match_id, status, champion_id, match_winner_id, round, rematch_count, tournament_prizes, result }`. `result` é do ponto de vista do jogador branco (`player1`): `champion`, `advanced`, `eliminated`, `rematch` ou `unknown`.
+- `you` contém rank antes/depois, variação, prémio e saldo do próprio jogador. O WS só emite os valores recebidos da API; não calcula nem aplica alterações financeiras ou de bracket.
+- Em jogos ranked, `wallet-updated` é emitido depois da API confirmar a entrada, o reembolso/cancelamento ou a liquidação; o saldo incluído vem da resposta da API.
+- Finish de torneio usa `journal.json` + `outbox.json`; o worker de outbox também arranca quando torneios realtime estão ligados e `RANKED_ENABLED=false`. Falhas de walkover só são notificadas após a API confirmar a operação. Falhas definitivas de finish (`404`, `409` ou `422`) ficam em dead-letter para reconciliação; não são anunciadas como settlement.
+- `tournament-advanced`, `tournament-eliminated` e `tournament-finished` são mensagens pessoais baseadas na resposta de finish/walkover da API. `tournament-bracket` contém o quadro público atualizado.

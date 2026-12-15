@@ -10,11 +10,14 @@ import { isIdentityConnected } from '../state/connection.js'
 
 const publicPlayer = (player) => {
     if (!player) return null
+    const isBot = Boolean(player.isBot)
     return {
         nickname: player.nickname ?? 'Convidado',
         rank: player.rank ?? null,
         isGuest: Boolean(player.isGuest),
-        connected: player.identityKey ? isIdentityConnected(player.identityKey) : true,
+        isBot,
+        botLevel: isBot ? (player.botLevel ?? 1) : null,
+        connected: isBot ? true : (player.identityKey ? isIdentityConnected(player.identityKey) : true),
     }
 }
 
@@ -83,6 +86,7 @@ export const buildSnapshot = (game, viewerColor = null, { spectator = false } = 
         prize: game.prize ?? 0,
         settlement: game.settlement ?? 'none',
         settlementInfo,
+        tournament: game.tournament ?? null,
         status: game.status,
         players: {
             white: publicPlayer(game.white),
@@ -158,6 +162,7 @@ const liveGameEntry = (game) => ({
     clockSeconds: Math.round((game.clock?.initialMs ?? 0) / 1000),
     entryFee: game.entryFee ?? 0,
     prize: game.prize ?? 0,
+    tournament: game.tournament ? { id: game.tournament.id, name: game.tournament.name, round: game.tournament.round, roundLabel: game.tournament.roundLabel } : null,
 })
 
 /**

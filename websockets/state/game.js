@@ -12,7 +12,7 @@ import {
 
 export { createBoard, coordsToSquare, squareToCoords } from './checkers.js'
 
-const games = new Map()
+export const games = new Map()
 let gameFactory = null
 let timeoutHandler = null
 
@@ -135,9 +135,12 @@ const chargeClock = (game) => {
     game.clock.startedAt = null
 }
 
+const isBotTurn = (game) => Boolean(game?.[game.turn]?.isBot)
+
 const scheduleClock = (game) => {
     clearClockTimer(game)
     if (game.status !== 'playing' || !game.clock) return
+    if (isBotTurn(game)) return
 
     const remaining = Math.max(0, game.clock.remaining[game.turn] ?? 0)
     const timer = setTimeout(() => {
@@ -152,8 +155,12 @@ const scheduleClock = (game) => {
     game.clock.timer = timer
 }
 
-const startTurnClock = (game) => {
+export const startTurnClock = (game) => {
     if (game.status !== 'playing' || !game.clock) return
+    if (isBotTurn(game)) {
+        game.clock.startedAt = null
+        return
+    }
     game.clock.startedAt = performance.now()
     scheduleClock(game)
 }
@@ -281,6 +288,76 @@ export const createGame = (
     }
 
     games.set(game.id, game)
+    return game
+}
+
+/**
+ * Create a bot game that is immediately playable. The bot seat has no
+ * identityKey and never owns money/rank. The human clock runs normally; the
+ * bot's "thinking" is handled by the event layer.
+ */
+export const createBotGame = (
+    human,
+    bot,
+    { clockMs = 600_000, humanColor = 'white', isPublic = true } = {},
+) => {
+    if (!human?.identityKey) {
+        throw new RangeError('bot games require a human player')
+    }
+    if (!bot?.isBot) {
+        throw new RangeError('bot games require a bot seat')
+    }
+    if (humanColor !== 'white' && humanColor !== 'black') {
+        throw new RangeError('humanColor must be white or black')
+    }
+
+    const board = createBoard()
+    const white = humanColor === 'white' ? human : bot
+    const black = humanColor === 'black' ? human : bot
+
+    const game = {
+        id: randomUUID(),
+        type: 'bot',
+        isPublic: isPublic !== false,
+        creator: human,
+        creatorColor: humanColor,
+        player1: white,
+        player2: black,
+        white,
+        black,
+        board: cloneBoard(board),
+        turn: 'white',
+        winner: null,
+        status: 'playing',
+        endReason: null,
+        started: true,
+        complete: false,
+        entryFee: 0,
+        prize: 0,
+        botLevel: bot.botLevel ?? 1,
+        settlement: 'none',
+        settlementData: null,
+        moves: 0,
+        history: [],
+        quietPlies: 0,
+        repetition: { [positionKey(board, 'white')]: 1 },
+        twelveMove: initialTwelveMove(board),
+        beganAt: timestamp(),
+        endedAt: null,
+        createdAt: timestamp(),
+        clock: {
+            initialMs: clockMs,
+            remaining: { white: clockMs, black: clockMs },
+            startedAt: null,
+            timer: null,
+        },
+        drawOffer: null,
+        drawCooldowns: { white: 0, black: 0 },
+        announced: false,
+    }
+
+    games.set(game.id, game)
+    startTurnClock(game)
     return game
 }
 

@@ -28,7 +28,7 @@
           <div class="grid gap-5 md:grid-cols-2">
             <div class="space-y-2 rounded-md border p-4">
               <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Brancas</p>
-              <PlayerLink :player="game.player1" :fallback="game.type === 'B' ? 'Bot' : 'Convidado'" />
+              <PlayerLink :player="game.player1" :fallback="game.type === 'B' ? (game.bot_level == 2 ? 'Bot Normal' : 'Bot Fácil') : 'Convidado'" />
               <p class="text-sm text-muted-foreground">
                 Classificação:
                 {{ rankLabel(game.ranks?.player1_before, game.ranks?.player1_after) }}
@@ -37,7 +37,7 @@
             </div>
             <div class="space-y-2 rounded-md border p-4">
               <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Pretas</p>
-              <PlayerLink :player="game.player2" :fallback="game.type === 'B' ? 'Bot' : 'Convidado'" />
+              <PlayerLink :player="game.player2" :fallback="game.type === 'B' ? (game.bot_level == 2 ? 'Bot Normal' : 'Bot Fácil') : 'Convidado'" />
               <p class="text-sm text-muted-foreground">
                 Classificação:
                 {{ rankLabel(game.ranks?.player2_before, game.ranks?.player2_after) }}

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Exceptions\GatewayValidationException;
 use App\Http\Requests\DepositRequest;
 use App\Http\Requests\TransactionIndexRequest;
 use App\Http\Requests\WithdrawRequest;
@@ -14,11 +13,11 @@ use App\PaymentType;
 use App\Services\Payments\PaymentService;
 use App\Services\SettingsService;
 use App\Services\WalletService;
+use App\TransactionStatus;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Validation\ValidationException;
 
 class WalletController extends Controller
 {
@@ -54,17 +53,13 @@ class WalletController extends Controller
         $user = $this->authenticatedUser($request);
         $data = $request->safe()->only(['type', 'reference', 'value', 'idempotency_key']);
 
-        try {
-            $transaction = $this->payments->deposit(
-                $user,
-                PaymentType::from($data['type']),
-                $data['reference'],
-                (int) $data['value'],
-                $data['idempotency_key'] ?? null,
-            );
-        } catch (GatewayValidationException $exception) {
-            throw ValidationException::withMessages($exception->errors);
-        }
+        $transaction = $this->payments->deposit(
+            $user,
+            PaymentType::from($data['type']),
+            $data['reference'],
+            (int) $data['value'],
+            $data['idempotency_key'] ?? null,
+        );
 
         return $this->paymentResponse($transaction, $user);
     }
@@ -74,27 +69,25 @@ class WalletController extends Controller
         $user = $this->authenticatedUser($request);
         $data = $request->safe()->only(['type', 'reference', 'value', 'idempotency_key']);
 
-        try {
-            $transaction = $this->payments->withdraw(
-                $user,
-                PaymentType::from($data['type']),
-                $data['reference'],
-                (int) $data['value'],
-                $data['idempotency_key'] ?? null,
-            );
-        } catch (GatewayValidationException $exception) {
-            throw ValidationException::withMessages($exception->errors);
-        }
+        $transaction = $this->payments->withdraw(
+            $user,
+            PaymentType::from($data['type']),
+            $data['reference'],
+            (int) $data['value'],
+            $data['idempotency_key'] ?? null,
+        );
 
         return $this->paymentResponse($transaction, $user);
     }
 
     private function paymentResponse(Transaction $transaction, User $user): JsonResponse
     {
+        $status = $transaction->status === TransactionStatus::Completed ? 201 : 200;
+
         return response()->json([
             'data' => new TransactionResource($transaction),
             'balance' => $this->wallets->balanceFor($user),
-        ], 201);
+        ], $status);
     }
 
     private function authenticatedUser(Request $request): User

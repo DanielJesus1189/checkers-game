@@ -150,7 +150,7 @@ const processDue = async () => {
             } catch (error) {
                 const definitive = isDefinitiveFailure(error)
                 if (definitive.definitive) {
-                    // 409/404 on cancel/finish can mean already applied; processor should classify.
+                    // Processors must classify safe cancellation retries; failed finishes stay visible here.
                     await moveToDeadLetter(current, error, definitive.reason)
                     continue
                 }

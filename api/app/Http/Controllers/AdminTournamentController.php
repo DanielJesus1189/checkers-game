@@ -39,7 +39,7 @@ class AdminTournamentController extends Controller
         /** @var User $user */
         $started = $this->tournaments->start($tournament, $user);
 
-        return new TournamentDetailResource($started->load(['players.user', 'matches.player1', 'matches.player2', 'matches.game']));
+        return new TournamentDetailResource($started->load(['players.user', 'matches.player1', 'matches.player2', 'matches.games']));
     }
 
     public function cancel(Tournament $tournament): TournamentDetailResource

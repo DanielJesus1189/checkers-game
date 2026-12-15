@@ -11,7 +11,7 @@ use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
 
-it('debits one hundred DC and records ten DC fee for a nine euro withdrawal', function () {
+it('debits one hundred currency units and records the fee for a nine euro withdrawal', function () {
     Http::preventStrayRequests();
     Http::fake([
         'https://dad-payments-api.vercel.app/api/withdraws' => Http::response([], 201),
@@ -56,7 +56,7 @@ it('debits one hundred DC and records ten DC fee for a nine euro withdrawal', fu
     });
 });
 
-it('debits twelve DC for a one euro withdrawal', function () {
+it('debits twelve currency units for a one euro withdrawal', function () {
     Http::preventStrayRequests();
     Http::fake([
         'https://dad-payments-api.vercel.app/api/withdraws' => Http::response([], 201),
@@ -139,7 +139,7 @@ it('returns 422 and reverses the debit when the gateway rejects a withdrawal', f
     expect(Wallet::query()->where('user_id', $user->id)->value('balance'))->toBe(100);
 });
 
-it('returns 503 and reverses the debit when the gateway returns 500', function () {
+it('returns 503 and leaves a gateway server error pending for manual reconciliation', function () {
     Http::preventStrayRequests();
     Http::fake([
         'https://dad-payments-api.vercel.app/api/withdraws' => Http::response([], 500),
@@ -155,7 +155,36 @@ it('returns 503 and reverses the debit when the gateway returns 500', function (
         'value' => 9,
     ])
         ->assertServiceUnavailable()
-        ->assertJsonPath('message', 'O serviço de pagamentos está indisponível; a transação de levantamento 1 foi revertida.');
+        ->assertJsonPath('error_code', 'payment_outcome_unknown')
+        ->assertJsonPath('transaction_id', 1);
+
+    $this->assertDatabaseHas('transactions', [
+        'user_id' => $user->id,
+        'type' => 'withdrawal',
+        'status' => 'pending',
+        'amount' => -100,
+        'balance_after' => 0,
+    ]);
+    expect(Wallet::query()->where('user_id', $user->id)->value('balance'))->toBe(0)
+        ->and($user->transactions()->where('type', 'reversal')->count())->toBe(0);
+});
+
+it('reverses a withdrawal when the gateway confirms the endpoint is unavailable', function () {
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://dad-payments-api.vercel.app/api/withdraws' => Http::response([], 404),
+    ]);
+
+    $user = User::factory()->create();
+    Wallet::factory()->for($user)->withBalance(100)->create();
+    Sanctum::actingAs($user);
+
+    $this->postJson('/api/wallet/withdraw', [
+        'type' => 'MB',
+        'reference' => '45634-123456789',
+        'value' => 9,
+    ])->assertServiceUnavailable()
+        ->assertJsonPath('error_code', 'gateway_unavailable');
 
     expect(Wallet::query()->where('user_id', $user->id)->value('balance'))->toBe(100)
         ->and($user->transactions()->where('type', 'reversal')->count())->toBe(1);
@@ -218,6 +247,31 @@ it('replays an idempotent withdrawal without debiting twice', function () {
         ->and(Wallet::query()->where('user_id', $user->id)->value('balance'))->toBe(0);
 
     Http::assertSentCount(1);
+});
+
+it('reuses an ambiguous pending withdrawal key without calling the gateway again', function () {
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://dad-payments-api.vercel.app/api/withdraws' => Http::failedConnection(),
+    ]);
+
+    $user = User::factory()->create();
+    Wallet::factory()->for($user)->withBalance(100)->create();
+    Sanctum::actingAs($user);
+    $payload = ['type' => 'MB', 'reference' => '45634-123456789', 'value' => 9];
+
+    $this->withHeader('Idempotency-Key', 'withdraw-pending')->postJson('/api/wallet/withdraw', $payload)
+        ->assertServiceUnavailable()
+        ->assertJsonPath('error_code', 'payment_outcome_unknown');
+    $retry = $this->withHeader('Idempotency-Key', 'withdraw-pending')->postJson('/api/wallet/withdraw', $payload);
+
+    $retry->assertOk()->assertJsonPath('data.status', 'pending');
+    $this->withHeader('Idempotency-Key', 'withdraw-new-attempt')->postJson('/api/wallet/withdraw', $payload)
+        ->assertServiceUnavailable()
+        ->assertJsonPath('error_code', 'payment_outcome_unknown');
+    Http::assertSentCount(1);
+    expect($user->transactions()->where('type', 'withdrawal')->count())->toBe(1)
+        ->and(Wallet::query()->where('user_id', $user->id)->value('balance'))->toBe(0);
 });
 
 it('refuses a second withdrawal that would overdraw the wallet', function () {
@@ -321,4 +375,58 @@ it('returns 422 and reverses the debit for simulated gateway rejections', functi
     'IBAN over local limit' => [PaymentType::Iban, 'PT'.str_repeat('1', 23), 51],
     'MB over local limit' => [PaymentType::Mb, '45634-123456789', 21],
     'VISA over local limit' => [PaymentType::Visa, '4111111111111111', 31],
+]);
+
+it('allows each exact gateway limit and rejects one euro above without leaving extra debits', function (PaymentType $type, string $reference, int $limit) {
+    Http::preventStrayRequests();
+    Http::fake(function (HttpClientRequest $request) use ($limit) {
+        if ((int) $request->data()['value'] <= $limit) {
+            return Http::response([], 201);
+        }
+
+        return Http::response([
+            'message' => 'Funds insufficient.',
+            'errors' => ['value' => ['Funds insufficient.']],
+        ], 422);
+    });
+
+    $depositUser = User::factory()->create();
+    Sanctum::actingAs($depositUser);
+    $this->postJson('/api/wallet/deposit', [
+        'type' => $type->value,
+        'reference' => $reference,
+        'value' => $limit,
+    ])->assertCreated();
+    $this->postJson('/api/wallet/deposit', [
+        'type' => $type->value,
+        'reference' => $reference,
+        'value' => $limit + 1,
+    ])->assertUnprocessable();
+
+    $withdrawUser = User::factory()->create();
+    Wallet::factory()->for($withdrawUser)->withBalance(100000)->create();
+    Sanctum::actingAs($withdrawUser);
+    $this->postJson('/api/wallet/withdraw', [
+        'type' => $type->value,
+        'reference' => $reference,
+        'value' => $limit,
+    ])->assertCreated();
+    $afterExactWithdrawal = (int) Wallet::query()->where('user_id', $withdrawUser->id)->value('balance');
+    $this->postJson('/api/wallet/withdraw', [
+        'type' => $type->value,
+        'reference' => $reference,
+        'value' => $limit + 1,
+    ])->assertUnprocessable();
+
+    expect(Wallet::query()->where('user_id', $depositUser->id)->value('balance'))->toBe(
+        intdiv($limit * 10 * 90, 100),
+    )->and(Wallet::query()->where('user_id', $withdrawUser->id)->value('balance'))->toBe($afterExactWithdrawal)
+        ->and($withdrawUser->transactions()->where('type', 'reversal')->count())->toBe(1);
+    Http::assertSentCount(4);
+})->with([
+    'MBWAY' => [PaymentType::Mbway, '915785345', 5],
+    'PAYPAL' => [PaymentType::Paypal, 'player@example.com', 10],
+    'IBAN' => [PaymentType::Iban, 'PT50123456781234567812349', 50],
+    'MB' => [PaymentType::Mb, '45634-123456789', 20],
+    'VISA' => [PaymentType::Visa, '4111111111111111', 30],
 ]);

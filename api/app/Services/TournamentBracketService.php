@@ -55,6 +55,54 @@ final class TournamentBracketService
     }
 
     /**
+     * Resolver um walkover sem passar por um GameObject falso: a decisão é
+     * sempre de um participante, pelo que nunca há empate.
+     *
+     * @param  array<string, mixed>  $settlement
+     */
+    public function recordWalkover(TournamentMatch $match, Tournament $tournament, int $winnerId, array &$settlement): void
+    {
+        $this->finishMatch($match, $tournament, $winnerId, $settlement);
+    }
+
+    /**
+     * Reconstruir os prémios já creditados de uma partida, sem repetir efeitos.
+     *
+     * @return list<array{user_id: int, amount: int, round: int, is_final: bool}>
+     */
+    public function prizesForMatch(TournamentMatch $match, Tournament $tournament): array
+    {
+        if ($match->winner_id === null) {
+            return [];
+        }
+
+        $winner = User::find($match->winner_id);
+
+        if ($winner === null) {
+            return [];
+        }
+
+        $rawKey = sprintf('tournament-prize-%d:%d', $match->id, $tournament->id);
+        $transaction = Transaction::query()
+            ->where('user_id', $winner->id)
+            ->where('tournament_id', $tournament->id)
+            ->where('type', TransactionType::TournamentPrize)
+            ->where('idempotency_key', $this->wallets->idempotencyKey($winner, $rawKey))
+            ->first();
+
+        if ($transaction === null) {
+            return [];
+        }
+
+        return [[
+            'user_id' => $winner->id,
+            'amount' => (int) $transaction->amount,
+            'round' => (int) $match->round,
+            'is_final' => $match->next_match_id === null,
+        ]];
+    }
+
+    /**
      * @param  array<string, mixed>  $settlement
      */
     private function handleDraw(TournamentMatch $match, Tournament $tournament, array &$settlement): void

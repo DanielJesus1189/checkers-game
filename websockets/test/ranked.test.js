@@ -79,13 +79,23 @@ const jsonResponse = (status, body) =>
 
 const installFetchStub = () => {
     apiCalls = []
+    for (const user of Object.values(users)) user.balance = user.id === 4 ? 1 : 100
     apiBehavior = {
         verify: async (token) => {
             const user = Object.values(users).find((u) => `token-${u.id}` === token)
             if (!user) return jsonResponse(401, { message: 'Unauthenticated.' })
             return jsonResponse(200, { data: user })
         },
-        create: async (body) => jsonResponse(201, { data: { uuid: body.uuid } }),
+        create: async (body) => {
+            const players = [body.player1_id, body.player2_id]
+                .map((id) => Object.values(users).find((user) => user.id === id))
+                .filter(Boolean)
+            const balances = players.map((user) => {
+                user.balance -= 10
+                return { user_id: user.id, balance: user.balance }
+            })
+            return jsonResponse(201, { data: { uuid: body.uuid }, settlement: { balances } })
+        },
         finish: async () => jsonResponse(200, { data: {}, settlement: null }),
         cancel: async () => jsonResponse(200, { data: {} }),
     }
@@ -197,31 +207,36 @@ test('ranked queue matches two compatible players and starts ranked game after A
 
     const joinedA = waitFor(a, 'queue-joined')
     const joinedB = waitFor(b, 'queue-joined')
+    const walletA = waitFor(a, 'wallet-updated', (payload) => payload.balance === 90)
+    const walletB = waitFor(b, 'wallet-updated', (payload) => payload.balance === 90)
+    const foundA = waitFor(a, 'match-found')
+    const foundB = waitFor(b, 'match-found')
+    const gameA = waitFor(a, 'game-change', (p) => p.game?.type === 'ranked' && p.game?.status === 'playing')
+    const gameB = waitFor(b, 'game-change', (p) => p.game?.type === 'ranked' && p.game?.status === 'playing')
     a.emit('ranked-queue')
     b.emit('ranked-queue')
     const [qa, qb] = await Promise.all([joinedA, joinedB])
+    const [balanceA, balanceB] = await Promise.all([walletA, walletB])
     assert.equal(qa.entryFee, 10)
     assert.equal(qb.rank, 1210)
+    assert.equal(balanceA.balance, 90)
+    assert.equal(balanceB.balance, 90)
 
-    const [foundA, foundB, gameA] = await Promise.all([
-        waitFor(a, 'match-found'),
-        waitFor(b, 'match-found'),
-        waitFor(a, 'game-change', (p) => p.game?.type === 'ranked' && p.game?.status === 'playing'),
-        waitFor(b, 'game-change', (p) => p.game?.type === 'ranked' && p.game?.status === 'playing'),
-    ])
+    const [matchA, matchB, snapshotA, snapshotB] = await Promise.all([foundA, foundB, gameA, gameB])
 
-    assert.equal(foundA.gameId, foundB.gameId)
-    assert.equal(gameA.game.type, 'ranked')
-    assert.equal(gameA.game.entryFee, 10)
-    assert.equal(gameA.game.prize, 20)
-    assert.equal(gameA.game.settlement, 'none')
-    assert.ok(['white', 'black'].includes(gameA.game.you.color))
+    assert.equal(matchA.gameId, matchB.gameId)
+    assert.equal(snapshotA.game.type, 'ranked')
+    assert.equal(snapshotA.game.entryFee, 10)
+    assert.equal(snapshotA.game.prize, 20)
+    assert.equal(snapshotA.game.settlement, 'none')
+    assert.ok(['white', 'black'].includes(snapshotA.game.you.color))
+    assert.equal(snapshotB.game.id, matchB.gameId)
 
     const createCall = apiCalls.find((c) => c.method === 'POST' && c.url.endsWith('/internal/games'))
     assert.ok(createCall)
     assert.equal(createCall.body.type, 'R')
     assert.equal(createCall.body.is_public, true)
-    assert.equal(createCall.body.uuid, foundA.gameId)
+    assert.equal(createCall.body.uuid, matchA.gameId)
 })
 
 test('ranked queue rejects insufficient balance and blocked/guest', async () => {

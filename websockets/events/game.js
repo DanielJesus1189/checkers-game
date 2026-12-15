@@ -2,14 +2,17 @@ import { config } from '../services/config.js'
 import {
     buildGame,
     canOfferDraw,
+    createBotGame,
     endGame,
     findActiveGameFor,
     getGame,
+    getGames,
     joinGame,
     playerIdentityKey,
     playMove,
     removeGame,
 } from '../state/game.js'
+import { chooseMove, botNickname } from '../state/bot.js'
 import { getSession, isIdentityConnected, socketsFor } from '../state/connection.js'
 import {
     isWatching,
@@ -23,37 +26,40 @@ import { buildLiveGames, buildLobbyGames, buildSnapshot, drawPolicyAllows } from
 import { consume } from '../services/rateLimit.js'
 import { getSettings } from '../services/settings.js'
 import { persistGameFinish, persistGameStart } from '../services/persistence.js'
+import { enqueueTournamentFinish } from '../services/tournamentSettlement.js'
 import { enqueueRankedFinish } from '../services/rankedSettlement.js'
 import { flushOutbox } from '../services/outbox.js'
 import { isRankedQueued } from './ranked.js'
 
 const ERROR_MESSAGES = {
-    invalid_payload: 'Os dados enviados s�o inv�lidos.',
-    game_not_found: 'Jogo n�o encontrado.',
-    game_not_started: 'O jogo ainda n�o come�ou.',
-    game_not_available: 'Este jogo j� n�o est� dispon�vel.',
-    game_over: 'O jogo j� terminou.',
-    not_a_player: 'N�o participas neste jogo.',
-    not_your_turn: 'N�o � a tua vez de jogar.',
-    not_joined: 'Ainda n�o entraste no servidor de jogo.',
-    already_in_game: 'J� tens um jogo activo.',
-    own_game: 'N�o podes entrar no teu pr�prio jogo.',
-    invalid_path: 'O caminho da jogada � inv�lido.',
+    invalid_payload: 'Os dados enviados são inválidos.',
+    game_not_found: 'Jogo não encontrado.',
+    game_not_started: 'O jogo ainda não começou.',
+    game_not_available: 'Este jogo já não está disponível.',
+    game_over: 'O jogo já terminou.',
+    not_a_player: 'Não participas neste jogo.',
+    not_your_turn: 'Não é a tua vez de jogar.',
+    not_joined: 'Ainda não entraste no servidor de jogo.',
+    already_in_game: 'Já tens um jogo ativo.',
+    own_game: 'Não podes entrar no teu próprio jogo.',
+    invalid_path: 'O caminho da jogada é inválido.',
     illegal_move: 'Jogada ilegal.',
-    capture_mandatory: '� obrigat�rio capturar.',
-    maximum_capture_required: 'Tens de completar a captura m�xima.',
-    draw_not_allowed: 'N�o � poss�vel propor empate nesta posi��o.',
-    draw_offer_pending: 'J� existe uma proposta de empate pendente.',
+    capture_mandatory: 'É obrigatório capturar.',
+    maximum_capture_required: 'Tens de completar a captura máxima.',
+    draw_not_allowed: 'Não é possível propor empate nesta posição.',
+    draw_offer_pending: 'Já existe uma proposta de empate pendente.',
     rate_limited: 'Demasiados pedidos. Tenta novamente dentro de instantes.',
-    ranked_cannot_cancel: 'Os jogos competitivos n�o podem ser cancelados.',
-    already_player: 'Jo participas neste jogo.',
+    ranked_cannot_cancel: 'Os jogos competitivos não podem ser cancelados.',
+    already_player: 'Já participas neste jogo.',
     too_many_spectators: 'Este jogo atingiu o limite de espectadores.',
-    too_many_watching: 'Estos a assistir ao ngmero moximo de jogos em simult?neo.',
+    too_many_watching: 'Estás a assistir ao número máximo de jogos em simultâneo.',
+    server_busy: 'O servidor está ocupado. Tenta novamente dentro de instantes.',
     internal_error: 'Ocorreu um erro inesperado no servidor.',
 }
 
 const RATE_LIMITS = {
     'create-game': { capacity: 5, refillIntervalMs: 4000 },
+    'create-bot-game': { capacity: 5, refillIntervalMs: 4000 },
     'join-game': { capacity: 10, refillIntervalMs: 2000 },
     'make-move': { capacity: 40, refillIntervalMs: 150 },
     resign: { capacity: 5, refillIntervalMs: 2000 },
@@ -69,9 +75,28 @@ const RATE_LIMITS = {
 const graceTimers = new Map()
 const waitingTimers = new Map()
 const dropTimers = new Map()
+const botTimers = new Map()
 
 const roomFor = (gameId) => `game-${gameId}`
 const spectatorRoomFor = (gameId) => `game-${gameId}-spectators`
+
+const isBotGame = (game) => game?.type === 'bot'
+
+const clearBotTimer = (gameId) => {
+    const timer = botTimers.get(gameId)
+    if (timer) clearTimeout(timer)
+    botTimers.delete(gameId)
+}
+
+const botDelayMs = () => {
+    const min = Math.max(0, Number(config.botDelayMinMs ?? 0))
+    const max = Math.max(min, Number(config.botDelayMaxMs ?? min))
+    if (max <= 0) return 0
+    return min + Math.floor(Math.random() * (max - min + 1))
+}
+
+const activeBotGameCount = () =>
+    getGames().filter((game) => game.type === 'bot' && game.status !== 'ended').length
 
 const liveListSockets = new Set()
 const spectatorDropTimers = new Map() // key `:` -> timeout
@@ -281,6 +306,7 @@ export const announceGameOver = (io, game) => {
     clearGraceTimer(game.id, 'white')
     clearGraceTimer(game.id, 'black')
     clearWaitingTimer(game.id)
+    clearBotTimer(game.id)
 
     broadcastGame(io, game)
 
@@ -300,17 +326,121 @@ export const announceGameOver = (io, game) => {
                 console.error(`[Ranked] Failed to enqueue finish for ${game.id}: ${error.message}`)
             })
     }
+    if (game.type === 'tournament') {
+        overPayload.settlement = 'pending'
+    }
 
     io.to(roomFor(game.id)).emit('game-over', overPayload)
     io.to(spectatorRoomFor(game.id)).emit('game-over', overPayload)
 
-    if (game.type !== 'ranked') {
-        persistGameFinish(game)
+    if (game.type === 'tournament') {
+        // Same durable path as ranked: journal -> outbox -> API, with the real
+        // settlement emitted to both players once the API confirms the finish.
+        void enqueueTournamentFinish(game)
+            .then(() => flushOutbox())
+            .catch((error) => {
+                console.error(`[Tournament] Failed to enqueue finish for ${game.id}: ${error.message}`)
+            })
+    } else if (game.type !== 'ranked') {
+        void persistGameFinish(game)
     }
 
     scheduleDrop(io, game)
     sendGames(io)
     scheduleLiveGamesBroadcast(io)
+}
+
+const runBotTurn = (io, gameId) => {
+    botTimers.delete(gameId)
+    const game = getGame(gameId)
+    if (!game || game.status !== 'playing' || !isBotGame(game)) return
+
+    const botColor = game.turn
+    const bot = game[botColor]
+    if (!bot?.isBot) return
+
+    const path = chooseMove(game, bot.botLevel ?? game.botLevel ?? 1)
+    if (!path) {
+        // No legal moves - should be handled by rules as blocked, but be safe.
+        endGame(game, { winner: otherColor(botColor), reason: 'blocked' })
+        announceGameOver(io, game)
+        return
+    }
+
+    const result = playMove(game, path)
+    if (!result.ok) {
+        // Should not happen (bot only plays legal moves). Log and stop.
+        console.error(`[Bot] Illegal bot move in game ${gameId}: ${result.code}`)
+        return
+    }
+
+    game.drawOffer = null
+
+    if (game.status === 'ended') {
+        announceGameOver(io, game)
+    } else {
+        broadcastGame(io, game)
+        scheduleBotIfNeeded(io, game)
+    }
+}
+
+const scheduleBotMove = (io, game) => {
+    if (!game || game.status !== 'playing' || !isBotGame(game)) return
+    const bot = game[game.turn]
+    if (!bot?.isBot) return
+    clearBotTimer(game.id)
+    const delay = botDelayMs()
+    const timer = setTimeout(() => runBotTurn(io, game.id), delay)
+    timer.unref?.()
+    botTimers.set(game.id, timer)
+}
+
+const runBotDrawResponse = (io, gameId) => {
+    botTimers.delete(gameId)
+    const game = getGame(gameId)
+    if (!game || game.status !== 'playing' || !isBotGame(game) || !game.drawOffer) return
+
+    const offer = game.drawOffer
+    const responderColor = otherColor(offer.color)
+    const responder = game[responderColor]
+    if (!responder?.isBot) return
+
+    // Accept if the draw policy allows it; otherwise decline.
+    const accepted = canOfferDraw(game) && drawPolicyAllows(game)
+    game.drawOffer = null
+    if (accepted) {
+        endGame(game, { winner: null, reason: 'draw_agreed' })
+        announceGameOver(io, game)
+        return
+    }
+
+    emitToPlayer(io, game, offer.color, 'draw-declined', { gameId: game.id })
+    broadcastGame(io, game)
+    scheduleBotIfNeeded(io, game)
+}
+
+const scheduleBotDrawResponse = (io, game) => {
+    if (!game || game.status !== 'playing' || !isBotGame(game) || !game.drawOffer) return
+    const responder = game[otherColor(game.drawOffer.color)]
+    if (!responder?.isBot) return
+    clearBotTimer(game.id)
+    const delay = botDelayMs()
+    const timer = setTimeout(() => runBotDrawResponse(io, game.id), delay)
+    timer.unref?.()
+    botTimers.set(game.id, timer)
+}
+
+const scheduleBotIfNeeded = (io, game) => {
+    if (!game || game.status !== 'playing' || !isBotGame(game)) return
+    if (game.drawOffer) {
+        const responder = game[otherColor(game.drawOffer.color)]
+        if (responder?.isBot) {
+            scheduleBotDrawResponse(io, game)
+            return
+        }
+    }
+    const current = game[game.turn]
+    if (current?.isBot) scheduleBotMove(io, game)
 }
 
 /**
@@ -331,9 +461,12 @@ const expireGrace = (io, gameId, color) => {
 
     const opponentColor = otherColor(color)
     const opponent = game[opponentColor]
-    const opponentConnected = opponent?.identityKey
-        ? isIdentityConnected(opponent.identityKey)
-        : false
+    // Bot opponents are always "present" - they never disconnect.
+    const opponentConnected = opponent?.isBot
+        ? true
+        : opponent?.identityKey
+            ? isIdentityConnected(opponent.identityKey)
+            : false
 
     if (opponent && !opponentConnected) {
         endGame(game, { winner: null, reason: 'abandoned' })
@@ -427,6 +560,7 @@ export const resumeGameForSession = (io, socket, identityKey) => {
     joinGameRoom(io, socket, game, color)
     markReconnected(io, game, color)
     broadcastGame(io, game)
+    scheduleBotIfNeeded(io, game)
     return game
 }
 
@@ -508,6 +642,77 @@ export const handleGameEvents = (io, socket) => {
         }
     })
 
+    socket.on('create-bot-game', (payload = {}) => {
+        const session = requireSession(socket)
+        if (!session) return
+        if (rateLimited(socket, 'create-bot-game')) return
+
+        const data = isObject(payload) ? payload : {}
+        const level = data.level
+        const requestedColor = data.color ?? 'white'
+        const clockSeconds = data.clockSeconds
+        const isPublic = data.isPublic
+
+        if (level !== 1 && level !== 2) {
+            return emitError(socket, 'invalid_payload')
+        }
+        if (!['white', 'black', 'random'].includes(requestedColor)) {
+            return emitError(socket, 'invalid_payload')
+        }
+        if (
+            clockSeconds !== undefined &&
+            (!Number.isInteger(clockSeconds) || clockSeconds < 60 || clockSeconds > 3600)
+        ) {
+            return emitError(socket, 'invalid_payload')
+        }
+        if (isPublic !== undefined && typeof isPublic !== 'boolean') {
+            return emitError(socket, 'invalid_payload')
+        }
+        if (findActiveGameFor(session.identityKey)) {
+            return emitError(socket, 'already_in_game')
+        }
+        if (isRankedQueued(session.identityKey)) {
+            return emitError(socket, 'already_in_game')
+        }
+        if (activeBotGameCount() >= config.maxBotGames) {
+            return emitError(socket, 'server_busy')
+        }
+
+        const humanColor =
+            requestedColor === 'random'
+                ? Math.random() < 0.5
+                    ? 'white'
+                    : 'black'
+                : requestedColor
+        const seconds = clockSeconds ?? getSettings().gameClockSeconds
+        const bot = {
+            id: null,
+            nickname: botNickname(level),
+            rank: null,
+            isGuest: false,
+            identityKey: null,
+            isBot: true,
+            botLevel: level,
+        }
+
+        try {
+            const game = createBotGame(playerFromSession(session), bot, {
+                humanColor,
+                clockMs: Math.max(1, Math.round(seconds * 1000)),
+                isPublic: isPublic !== false,
+            })
+            joinGameRoom(io, socket, game, humanColor)
+            broadcastGame(io, game)
+            persistGameStart(game)
+            sendGames(io)
+            scheduleLiveGamesBroadcast(io)
+            scheduleBotIfNeeded(io, game)
+        } catch (error) {
+            console.error(`[Game] Could not create bot game: ${error.message}`)
+            emitError(socket, 'internal_error')
+        }
+    })
+
     socket.on('cancel-game', (payload = {}) => {
         const session = requireSession(socket)
         if (!session) return
@@ -578,6 +783,7 @@ export const handleGameEvents = (io, socket) => {
         if (game.status === 'playing') {
             markReconnected(io, game, color)
             broadcastGame(io, game)
+            scheduleBotIfNeeded(io, game)
         } else {
             emitSnapshotToSocket(socket, game, color)
         }
@@ -611,6 +817,7 @@ export const handleGameEvents = (io, socket) => {
             announceGameOver(io, game)
         } else {
             broadcastGame(io, game)
+            scheduleBotIfNeeded(io, game)
         }
     })
 
@@ -647,6 +854,7 @@ export const handleGameEvents = (io, socket) => {
         if (!color) return emitError(socket, 'not_a_player')
         if (game.status === 'ended') return emitError(socket, 'game_over')
         if (game.status !== 'playing') return emitError(socket, 'game_not_started')
+        if (game.type === 'tournament') return emitError(socket, 'draw_not_allowed')
         if (game.drawOffer) return emitError(socket, 'draw_offer_pending')
         if (!canOfferDraw(game) || !drawPolicyAllows(game)) {
             return emitError(socket, 'draw_not_allowed')
@@ -662,6 +870,7 @@ export const handleGameEvents = (io, socket) => {
             color,
         })
         broadcastGame(io, game)
+        scheduleBotIfNeeded(io, game)
     })
 
     socket.on('accept-draw', (payload = {}) => {
@@ -821,6 +1030,7 @@ export const shutdownGameState = () => {
     for (const timer of graceTimers.values()) clearTimeout(timer)
     for (const timer of waitingTimers.values()) clearTimeout(timer)
     for (const timer of dropTimers.values()) clearTimeout(timer)
+    for (const timer of botTimers.values()) clearTimeout(timer)
     for (const timer of spectatorDropTimers.values()) clearTimeout(timer)
     for (const state of spectatorCountDirty.values()) {
         if (state?.timer) clearTimeout(state.timer)
@@ -829,6 +1039,7 @@ export const shutdownGameState = () => {
     graceTimers.clear()
     waitingTimers.clear()
     dropTimers.clear()
+    botTimers.clear()
     spectatorDropTimers.clear()
     spectatorCountDirty.clear()
     liveListSockets.clear()

@@ -6,6 +6,7 @@ import { consume } from '../services/rateLimit.js'
 import { getSettings } from '../services/settings.js'
 import {
     enqueueRankedCancel,
+    emitWalletUpdates,
     journalRankedGame,
     processRankedOutboxEntry,
     recoverRankedJournal,
@@ -219,15 +220,15 @@ const createWithRetry = async (payload) => {
 const cancelWithRetry = async (gameId) => {
     for (let attempt = 1; attempt <= config.rankedStartAttempts; attempt += 1) {
         try {
-            await cancelGameRecord(gameId)
-            return true
+            const body = await cancelGameRecord(gameId)
+            return { confirmed: true, body }
         } catch (error) {
-            if (error?.status === 404 || error?.status === 409) return true
-            if (attempt === config.rankedStartAttempts) return false
+            if (error?.status === 404 || error?.status === 409) return { confirmed: true, body: null }
+            if (attempt === config.rankedStartAttempts) return { confirmed: false, body: null }
             await delay(config.persistenceRetryDelayMs * 2 ** (attempt - 1))
         }
     }
-    return false
+    return { confirmed: false, body: null }
 }
 
 const handleStartFailure = async (io, game, entriesByColor, error) => {
@@ -262,8 +263,12 @@ const handleStartFailure = async (io, game, entriesByColor, error) => {
 
     // Ambiguous: the create may have charged both entries. Cancel (idempotent)
     // and fall back to the durable outbox if the cancel cannot be confirmed.
-    const cancelled = await cancelWithRetry(game.id)
-    if (cancelled) {
+    const cancellation = await cancelWithRetry(game.id)
+    if (cancellation.confirmed) {
+        emitWalletUpdates(io, {
+            white: { id: game.white.id, identityKey: game.white.identityKey },
+            black: { id: game.black.id, identityKey: game.black.identityKey },
+        }, cancellation.body?.settlement?.balances)
         await removeJournalEntry(game.id)
     } else {
         await enqueueRankedCancel({
@@ -285,8 +290,9 @@ const handleStartFailure = async (io, game, entriesByColor, error) => {
         })
     }
 
-    emitErrorToIdentity(io, game.white.identityKey, 'ranked_unavailable', { refunded: cancelled })
-    emitErrorToIdentity(io, game.black.identityKey, 'ranked_unavailable', { refunded: cancelled })
+    const refunded = cancellation.body !== null
+    emitErrorToIdentity(io, game.white.identityKey, 'ranked_unavailable', { refunded })
+    emitErrorToIdentity(io, game.black.identityKey, 'ranked_unavailable', { refunded })
 }
 
 const beginRankedGame = async (io, first, second) => {
@@ -338,6 +344,7 @@ const beginRankedGame = async (io, first, second) => {
         return
     }
 
+    emitWalletUpdates(io, game, result.body?.settlement?.balances)
     startRankedGame(game)
     joinPlayerSocketsToRoom(io, game)
     emitMatchToPlayer(io, game, 'white')

@@ -30,7 +30,7 @@ class TournamentController extends Controller
 
     public function show(Tournament $tournament): TournamentDetailResource
     {
-        $tournament->load(['players.user', 'matches.player1', 'matches.player2', 'matches.game']);
+        $tournament->load(['players.user', 'matches.player1', 'matches.player2', 'matches.games']);
 
         return new TournamentDetailResource($tournament);
     }

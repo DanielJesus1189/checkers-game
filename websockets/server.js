@@ -10,6 +10,7 @@ import {
     shutdownGameState,
 } from './events/game.js'
 import { handleRankedEvents, shutdownRankedState, startRanked } from './events/ranked.js'
+import { handleTournamentEvents, startTournaments, stopTournaments } from './events/tournament.js'
 
 export const server = {
     io: null,
@@ -64,9 +65,13 @@ export const serverStart = (port, options = {}) => {
         handleConnectionEvents(io, socket)
         handleGameEvents(io, socket)
         handleRankedEvents(io, socket)
+        handleTournamentEvents(io, socket)
     })
 
     void startRanked(io)
+    void startTournaments(io).catch((error) => {
+        console.error(`[Tournaments] Coordinator failed to start: ${error.message}`)
+    })
 
     return io
 }
@@ -77,6 +82,7 @@ export const serverStart = (port, options = {}) => {
 export const serverStop = async () => {
     stopSettingsRefresh()
     setTimeoutHandler(null)
+    stopTournaments()
     await shutdownRankedState()
     shutdownGameState()
 

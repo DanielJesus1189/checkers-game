@@ -10,9 +10,9 @@ enum GatewayOutcome: string
     /** The gateway returned 422 with reusable validation errors. */
     case Invalid = 'invalid';
 
-    /** The gateway returned a non-201, non-422 response (typically 5xx). */
+    /** The gateway returned a response that confirms the operation was rejected. */
     case Unavailable = 'unavailable';
 
-    /** The gateway did not answer; the transaction stays pending for reconciliation. */
+    /** The response could follow a completed operation; keep pending for reconciliation. */
     case Ambiguous = 'ambiguous';
 }

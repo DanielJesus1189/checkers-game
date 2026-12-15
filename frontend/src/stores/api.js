@@ -7,20 +7,20 @@ export const useAPIStore = defineStore('api', () => {
   const appSettings = inject('appSettings')
   axios.defaults.baseURL = appSettings.apiBaseUrl
 
-  const token = ref(localStorage.getItem('token') || undefined)
+  const token = ref(sessionStorage.getItem('token') || undefined)
   if (token.value) {
     setAuthenticationHeader(token.value)
   }
 
   function setAuthenticationHeader(value) {
     token.value = value
-    localStorage.setItem('token', value)
+    sessionStorage.setItem('token', value)
     axios.defaults.headers.common.Authorization = `Bearer ${value}`
   }
 
   function resetAuthenticationHeader() {
     token.value = undefined
-    localStorage.removeItem('token')
+    sessionStorage.removeItem('token')
     delete axios.defaults.headers.common.Authorization
   }
 

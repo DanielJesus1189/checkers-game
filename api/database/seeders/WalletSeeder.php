@@ -4,16 +4,18 @@ namespace Database\Seeders;
 
 use App\Models\Transaction;
 use App\Models\User;
-use App\Models\Wallet;
 use App\PaymentType;
 use App\Services\SettingsService;
-use App\TransactionStatus;
+use App\Services\WalletService;
 use App\TransactionType;
 use Illuminate\Database\Seeder;
 
 final class WalletSeeder extends Seeder
 {
-    public function __construct(private readonly SettingsService $settings) {}
+    public function __construct(
+        private readonly SettingsService $settings,
+        private readonly WalletService $wallets,
+    ) {}
 
     /**
      * Run the database seeds.
@@ -41,47 +43,54 @@ final class WalletSeeder extends Seeder
             $grossWithdrawal = $plan['withdraw'] * $rate;
             $debit = intdiv($grossWithdrawal * 100 + $divisor - 1, $divisor);
             $withdrawalFee = $debit - $grossWithdrawal;
-            $balance = $credit - $debit;
 
-            Wallet::query()->updateOrCreate(
-                ['user_id' => $user->id],
-                ['balance' => $balance],
-            );
+            $this->wallets->walletFor($user);
+            $depositKey = sprintf('seed:deposit:%d', $user->id);
+            $depositExists = Transaction::query()
+                ->where('idempotency_key', $depositKey)
+                ->exists()
+                || $this->wallets->findByIdempotencyKey($user, $depositKey) !== null;
 
-            Transaction::query()->firstOrCreate(
-                ['idempotency_key' => sprintf('seed:deposit:%d', $user->id)],
-                [
-                    'user_id' => $user->id,
-                    'type' => TransactionType::Deposit,
-                    'status' => TransactionStatus::Completed,
-                    'amount' => $credit,
-                    'balance_after' => $credit,
-                    'fee' => $depositFee,
-                    'euro_value' => $plan['deposit'],
-                    'payment_type' => PaymentType::Mbway,
-                    'payment_reference' => sprintf('9%08d', $user->id),
-                    'created_at' => now()->subDay(),
-                    'updated_at' => now()->subDay(),
-                ],
-            );
+            if (! $depositExists) {
+                if ($credit < 1) {
+                    continue;
+                }
+
+                $this->wallets->credit(
+                    $user,
+                    $credit,
+                    TransactionType::Deposit,
+                    [
+                        'fee' => $depositFee,
+                        'euro_value' => $plan['deposit'],
+                        'payment_type' => PaymentType::Mbway->value,
+                        'payment_reference' => sprintf('9%08d', $user->id),
+                    ],
+                    $depositKey,
+                );
+            }
 
             if ($plan['withdraw'] > 0) {
-                Transaction::query()->firstOrCreate(
-                    ['idempotency_key' => sprintf('seed:withdraw:%d', $user->id)],
-                    [
-                        'user_id' => $user->id,
-                        'type' => TransactionType::Withdrawal,
-                        'status' => TransactionStatus::Completed,
-                        'amount' => -$debit,
-                        'balance_after' => $balance,
-                        'fee' => $withdrawalFee,
-                        'euro_value' => $plan['withdraw'],
-                        'payment_type' => PaymentType::Mb,
-                        'payment_reference' => sprintf('45634-%09d', $user->id),
-                        'created_at' => now()->subHours(6),
-                        'updated_at' => now()->subHours(6),
-                    ],
-                );
+                $withdrawalKey = sprintf('seed:withdraw:%d', $user->id);
+                $withdrawalExists = Transaction::query()
+                    ->where('idempotency_key', $withdrawalKey)
+                    ->exists()
+                    || $this->wallets->findByIdempotencyKey($user, $withdrawalKey) !== null;
+
+                if (! $withdrawalExists && $debit <= $this->wallets->balanceFor($user)) {
+                    $withdrawal = $this->wallets->reserveDebit(
+                        $user,
+                        $debit,
+                        [
+                            'fee' => $withdrawalFee,
+                            'euro_value' => $plan['withdraw'],
+                            'payment_type' => PaymentType::Mb->value,
+                            'payment_reference' => sprintf('45634-%09d', $user->id),
+                        ],
+                        $withdrawalKey,
+                    );
+                    $this->wallets->completePending($withdrawal);
+                }
             }
         }
     }

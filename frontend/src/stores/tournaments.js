@@ -65,6 +65,18 @@ export const useTournamentsStore = defineStore('tournaments', () => {
     }
   }
 
+  const refreshDetail = async (id) => {
+    detailError.value = ''
+    try {
+      const response = await apiStore.getTournament(id)
+      detail.value = getData(response)
+      return detail.value
+    } catch (requestError) {
+      detailError.value = requestError?.response?.data?.message || 'Não foi possível atualizar este torneio.'
+      throw requestError
+    }
+  }
+
   const loadMyTournaments = async (nextPage = myPage.value) => {
     const request = ++myItemsRequest
     myLoading.value = true
@@ -153,6 +165,7 @@ export const useTournamentsStore = defineStore('tournaments', () => {
     myDetailsError,
     loadList,
     loadDetail,
+    refreshDetail,
     loadMyTournaments,
     loadMyTournamentDetails,
     join,

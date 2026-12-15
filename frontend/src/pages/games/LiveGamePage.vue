@@ -9,10 +9,18 @@
     <div v-if="snapshot && snapshot.type === 'ranked'" class="flex flex-wrap gap-2 text-sm">
       <Badge variant="secondary">Competitivo</Badge>
       <Badge variant="outline">Entrada: {{ Number(snapshot.entryFee ?? 0) }} {{ settingsStore.currencySymbol }}</Badge>
-      <Badge variant="outline">Pr?mio: {{ Number(snapshot.prize ?? 0) }} {{ settingsStore.currencySymbol }}</Badge>
-      <Badge v-if="snapshot.settlement === 'pending'" variant="outline">Liquida??o pendente</Badge>
+      <Badge variant="outline">Prémio: {{ Number(snapshot.prize ?? 0) }} {{ settingsStore.currencySymbol }}</Badge>
+      <Badge v-if="snapshot.settlement === 'pending'" variant="outline">Liquidação pendente</Badge>
       <Badge v-else-if="snapshot.settlement === 'done'" variant="outline">Liquidado</Badge>
       <Badge v-if="snapshot" variant="outline">Espectadores: {{ spectatorCount }}</Badge>
+    </div>
+
+    <div v-if="snapshot?.type === 'tournament' && snapshot.tournament" class="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+      <Badge variant="secondary">Torneio</Badge>
+      <strong>{{ snapshot.tournament.name }}</strong>
+      <span>{{ snapshot.tournament.roundLabel ?? `Ronda ${snapshot.tournament.round}` }}</span>
+      <Badge v-if="snapshot.tournament.rematch" variant="outline">Desforra · cores trocadas</Badge>
+      <span>Os empates e o avanço no quadro são geridos pela API.</span>
     </div>
 
     <p
@@ -103,14 +111,15 @@
             <CardContent class="flex items-center justify-between gap-3 py-4">
               <div class="min-w-0">
                 <p class="flex flex-wrap items-center gap-2 font-medium">
-                  <span class="truncate">{{ snapshot.players[color]?.nickname ?? '—' }}</span>
+                  <span class="truncate">{{ snapshot.players[color]?.nickname ?? '-' }}</span>
                   <Badge v-if="snapshot.you.color === color" variant="secondary">Tu</Badge>
-                  <Badge v-if="snapshot.players[color]?.isGuest" variant="outline">Convidado</Badge>
+                  <Badge v-if="snapshot.players[color]?.isBot" variant="outline">Bot</Badge>
+                  <Badge v-else-if="snapshot.players[color]?.isGuest" variant="outline">Convidado</Badge>
                 </p>
                 <p class="text-xs text-muted-foreground">
                   {{ sideLabel(color) }}
-                  <span v-if="snapshot.players[color]?.rank">· Rank {{ snapshot.players[color].rank }}</span>
-                  <span v-if="snapshot.players[color] && !snapshot.players[color].connected">· Desligado</span>
+                   <span v-if="snapshot.players[color]?.rank"> · Rank {{ snapshot.players[color].rank }}</span>
+                   <span v-if="snapshot.players[color] && !snapshot.players[color].connected && !snapshot.players[color]?.isBot"> · Desligado</span>
                 </p>
               </div>
               <p
@@ -122,12 +131,19 @@
             </CardContent>
           </Card>
 
+          <p v-if="botThinking" class="rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">
+            O bot está a pensar…
+          </p>
+
           <Card v-if="snapshot.status === 'playing'">
             <CardHeader class="pb-2">
               <CardTitle class="text-base">Ações</CardTitle>
             </CardHeader>
             <CardContent class="space-y-3">
-              <div v-if="drawOfferForMe" class="space-y-2 rounded-md border p-3">
+              <div v-if="snapshot.type === 'tournament'" class="rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">
+                Não é possível propor empate numa partida de torneio. Os empates e as desforras são tratados pela API.
+              </div>
+              <div v-else-if="drawOfferForMe" class="space-y-2 rounded-md border p-3">
                 <p class="text-sm font-medium">O adversário propõe empate.</p>
                 <div class="flex gap-2">
                   <Button type="button" size="sm" @click="acceptDraw">Aceitar empate</Button>
@@ -147,7 +163,7 @@
               >
                 Propor empate
               </Button>
-              <p v-if="!snapshot.draw.canOffer && !snapshot.draw.offeredBy" class="text-xs text-muted-foreground">
+              <p v-if="snapshot.type !== 'tournament' && !snapshot.draw.canOffer && !snapshot.draw.offeredBy" class="text-xs text-muted-foreground">
                 Podes propor empate depois de ambos jogarem e quando a posição o permitir.
               </p>
 
@@ -234,12 +250,19 @@ const now = ref(Date.now())
 const sideLabel = (color) => gameSideLabels[color] ?? color ?? '—'
 const spectatorCount = computed(() => socketStore.spectatorCounts[gameId.value] ?? snapshot.value?.spectators ?? 0)
 
-const pageTitle = computed(() => (snapshot.value?.type === 'ranked' ? 'Jogo competitivo' : 'Jogo casual'))
+const pageTitle = computed(() => {
+  if (snapshot.value?.type === 'ranked') return 'Jogo competitivo'
+  if (snapshot.value?.type === 'tournament') return 'Jogo de torneio'
+  if (snapshot.value?.type === 'bot') return 'Contra bot'
+  return 'Jogo casual'
+})
 const subtitle = computed(() => {
   if (!snapshot.value) return 'Carregar jogo...'
-  if (snapshot.value.status === 'waiting') return 'A aguardar advers?rio.'
+  if (snapshot.value.status === 'waiting') return 'A aguardar adversário.'
   if (snapshot.value.status === 'ended') return 'Jogo terminado.'
   if (snapshot.value.type === 'ranked') return 'Partida competitiva.'
+  if (snapshot.value.type === 'tournament') return 'Partida pública do torneio.'
+  if (snapshot.value.type === 'bot') return 'Prática contra um bot simples. O relógio aplica-se apenas a ti.'
   return 'Bom jogo.'
 })
 
@@ -262,6 +285,12 @@ const clocks = computed(() => {
     return snapshot.value.turn === color ? Math.max(0, value - elapsed) : value
   }
   return { whiteMs: adjust('white'), blackMs: adjust('black') }
+})
+
+const botThinking = computed(() => {
+  if (!snapshot.value || snapshot.value.status !== 'playing') return false
+  const turn = snapshot.value.turn
+  return Boolean(snapshot.value.players?.[turn]?.isBot)
 })
 
 const drawOfferForMe = computed(
@@ -331,18 +360,26 @@ const handleGameOver = (payload = {}) => {
 const settlementText = computed(() => {
   const s = settlement.value
   if (!s) {
-    if (snapshot.value?.type === 'ranked' && snapshot.value?.status === 'ended' && snapshot.value?.settlement === 'pending') {
-      return 'A liquida??o est? pendente. O resultado financeiro ser? confirmado em breve.'
+    if (['ranked', 'tournament'].includes(snapshot.value?.type) && snapshot.value?.status === 'ended' && snapshot.value?.settlement === 'pending') {
+      return 'A liquidação está pendente. A API confirmará o resultado e os valores em breve.'
     }
     return ''
   }
   const you = s.you ?? {}
   const parts = []
-  if (typeof you.delta === 'number') parts.push(`Varia??o de rank: ${you.delta > 0 ? '+' : ''}${you.delta}`)
-  if (typeof you.prize === 'number' && you.prize > 0) parts.push(`Pr?mio: ${you.prize} ${settingsStore.currencySymbol}`)
+  const tournamentResult = s.tournament?.result
+  const tournamentMessages = {
+    champion: 'És o campeão do torneio.',
+    advanced: 'Avançaste para a próxima fase.',
+    eliminated: 'Foste eliminado do torneio.',
+    rematch: 'A partida ficou empatada; haverá uma desforra com as cores trocadas.',
+  }
+  if (tournamentMessages[tournamentResult]) parts.push(tournamentMessages[tournamentResult])
+  if (typeof you.delta === 'number') parts.push(`Variação de rank: ${you.delta > 0 ? '+' : ''}${you.delta}`)
+  if (typeof you.prize === 'number' && you.prize > 0) parts.push(`Prémio: ${you.prize} ${settingsStore.currencyName || settingsStore.currencySymbol}`)
   if (typeof you.refund === 'number' && you.refund > 0) parts.push(`Reembolso: ${you.refund} ${settingsStore.currencySymbol}`)
   if (typeof you.balance === 'number') parts.push(`Saldo: ${you.balance} ${settingsStore.currencySymbol}`)
-  return parts.join(' ? ')
+  return parts.join(' · ')
 })
 
 const handleGameSettled = (payload = {}) => {

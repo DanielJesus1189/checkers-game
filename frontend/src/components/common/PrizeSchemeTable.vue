@@ -12,7 +12,7 @@
         <tr v-for="row in rows" :key="row.key" class="border-b last:border-0">
           <td class="p-3 capitalize">{{ tournamentSchemeLabel(row.key) }}</td>
           <td class="p-3">{{ row.percentage }}%</td>
-          <td class="p-3">{{ formatInteger(row.amount) }} {{ currencyLabel(row.amount) }}</td>
+          <td class="p-3"><CurrencyAmount :amount="row.amount" /></td>
         </tr>
       </tbody>
     </table>
@@ -26,12 +26,12 @@
 <script setup>
 import { computed } from 'vue'
 
-import { formatInteger, tournamentSchemeLabel } from '@/lib/formatters'
+import CurrencyAmount from '@/components/common/CurrencyAmount.vue'
+import { tournamentSchemeLabel } from '@/lib/formatters'
 
 const props = defineProps({
   prizeScheme: { type: Object, default: () => ({}) },
   pool: { type: [Number, String], default: 0 },
-  currencySymbol: { type: String, default: 'Coins' },
 })
 
 const rows = computed(() =>
@@ -57,5 +57,4 @@ const rows = computed(() =>
     }),
 )
 
-const currencyLabel = (amount) => (Math.abs(Number(amount)) === 1 ? 'Coin' : props.currencySymbol)
 </script>

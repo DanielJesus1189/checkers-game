@@ -25,16 +25,16 @@
         <CardContent class="space-y-6 pt-6">
           <div class="flex flex-wrap items-start justify-between gap-4">
             <div class="space-y-2">
-              <TournamentStatusBadge :status="store.detail.status" />
+              <TournamentStatusBadge :status="displayStatus" />
               <p class="text-sm text-muted-foreground">
                 {{ formatDateTime(store.detail.starts_at) }}
               </p>
             </div>
-            <div v-if="store.detail.status === 'finished' && store.detail.winner_id" class="rounded-md bg-emerald-50 p-3 text-sm text-emerald-900">
+            <div v-if="displayStatus === 'finished' && championId" class="rounded-md bg-emerald-50 p-3 text-sm text-emerald-900">
               <span class="font-semibold">Campeão: </span>
               <PlayerLink :player="winner" compact />
             </div>
-            <p v-else-if="store.detail.status === 'cancelled'" class="rounded-md bg-muted p-3 text-sm">
+            <p v-else-if="displayStatus === 'cancelled'" class="rounded-md bg-muted p-3 text-sm">
               Torneio cancelado. Os reembolsos são processados pela API.
             </p>
           </div>
@@ -88,7 +88,7 @@
               :to="{ name: 'wallet' }"
               class="inline-block text-sm font-medium underline"
             >
-              Ir para a carteira
+              Depositar na carteira
             </RouterLink>
             <Button
               v-if="store.detail.status === 'open' && walletStore.error"
@@ -147,7 +147,6 @@
           <PrizeSchemeTable
             :prize-scheme="store.detail.prize_scheme"
             :pool="store.detail.pool"
-            :currency-symbol="settingsStore.currencySymbol"
           />
         </CardContent>
       </Card>
@@ -157,7 +156,28 @@
           <CardTitle>Quadro do torneio</CardTitle>
         </CardHeader>
         <CardContent>
-          <BracketView :bracket="store.detail.bracket" :max-players="store.detail.max_players" />
+          <div v-if="myPendingMatches.length" class="mb-4 space-y-2">
+            <div v-for="match in myPendingMatches" :key="match.matchId" class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
+              <span>
+                Partida pronta contra <strong>{{ match.opponent?.nickname ?? 'adversário' }}</strong>.
+                <span v-if="match.rematch"> É uma desforra com as cores trocadas.</span>
+                <span v-if="(match.checkedIn ?? []).includes('you')"> Presença confirmada.</span>
+              </span>
+              <Button
+                v-if="!(match.checkedIn ?? []).includes('you')"
+                type="button"
+                size="sm"
+                @click="socketStore.checkInTournament(match.tournamentId, match.matchId)"
+              >
+                Confirmar presença
+              </Button>
+            </div>
+          </div>
+          <BracketView
+            :bracket="displayBracket"
+            :max-players="store.detail.max_players"
+            :current-user-id="authStore.currentUserID"
+          />
         </CardContent>
       </Card>
     </template>
@@ -175,7 +195,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
 
@@ -197,15 +217,25 @@ import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
 import { useTournamentsStore } from '@/stores/tournaments'
 import { useWalletStore } from '@/stores/wallet'
+import { useSocketStore } from '@/stores/socket'
 
 const route = useRoute()
 const authStore = useAuthStore()
 const store = useTournamentsStore()
 const walletStore = useWalletStore()
 const settingsStore = useSettingsStore()
+const socketStore = useSocketStore()
 const { formatCoins } = useCurrencyFormat()
 const confirmAction = ref('')
 const actionLoading = ref(false)
+const liveTournament = ref(null)
+
+const displayStatus = computed(() => liveTournament.value?.status ?? store.detail?.status)
+const displayBracket = computed(() => liveTournament.value?.bracket ?? store.detail?.bracket ?? [])
+const championId = computed(() => liveTournament.value?.champion?.id ?? store.detail?.winner_id)
+const myPendingMatches = computed(() => socketStore.tournamentPendingMatches.filter(
+  (match) => Number(match.tournamentId) === Number(route.params.id),
+))
 
 const isRegistered = computed(() =>
   store.detail?.players?.some((player) => String(player.user_id) === String(authStore.currentUserID)),
@@ -246,7 +276,7 @@ const joinUnavailableReason = computed(() => {
 })
 const winner = computed(() => {
   const player = store.detail?.players?.find(
-    (entry) => String(entry.user_id) === String(store.detail?.winner_id),
+    (entry) => String(entry.user_id) === String(championId.value),
   )
   return player ? { id: player.user_id, nickname: player.nickname } : null
 })
@@ -282,5 +312,29 @@ const submitAction = async () => {
   }
 }
 
-onMounted(load)
+onMounted(async () => {
+  await load()
+  socketStore.subscribeTournament(route.params.id)
+})
+
+onUnmounted(() => {
+  socketStore.unsubscribeTournament(route.params.id)
+})
+
+watch(() => route.params.id, async (id, previousId) => {
+  if (!id || id === previousId) return
+  socketStore.unsubscribeTournament(previousId)
+  liveTournament.value = null
+  await load()
+  socketStore.subscribeTournament(id)
+})
+
+watch(() => socketStore.tournamentBracket, (b) => {
+  if (b && String(b.tournamentId) === String(route.params.id)) {
+    liveTournament.value = b
+    // Keep ranks/seeds/player metadata from the public detail resource while
+    // the bracket event updates immediately without a full page reload.
+    store.refreshDetail(route.params.id).catch(() => {})
+  }
+})
 </script>

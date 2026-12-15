@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Setting;
 use App\Services\SettingsService;
 use Illuminate\Database\Seeder;
 
@@ -25,7 +26,9 @@ final class SettingsSeeder extends Seeder
         ];
 
         foreach ($defaults as $key => [$configKey, $type]) {
-            $this->settings->put($key, (string) config($configKey), $type);
+            if (! Setting::query()->where('key', $key)->exists()) {
+                $this->settings->put($key, (string) config($configKey), $type);
+            }
         }
     }
 }

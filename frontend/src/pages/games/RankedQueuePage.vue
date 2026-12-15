@@ -34,7 +34,7 @@
 
         <p v-if="!canAfford" class="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           Não tens saldo suficiente para a entrada. Podes carregar a carteira antes de entrar na fila.
-          <RouterLink :to="{ name: 'wallet' }" class="underline">Ir para a carteira</RouterLink>
+          <RouterLink :to="{ name: 'wallet' }" class="underline">Depositar na carteira</RouterLink>
         </p>
 
         <div class="rounded-lg border p-4">

@@ -36,6 +36,13 @@ const retry = async (label, action) => {
 const hasRegisteredPlayer = (game) =>
     Boolean(game.white?.id || game.black?.id)
 
+const botGameHuman = (game) => {
+    if (game?.type !== 'bot') return null
+    if (game.white?.isBot) return { color: 'white', human: game.black, bot: game.white }
+    if (game.black?.isBot) return { color: 'black', human: game.white, bot: game.black }
+    return null
+}
+
 const enqueue = (game, label, action) => {
     const previous = chains.get(game.id) ?? Promise.resolve()
     const next = previous.then(() => retry(label, action))
@@ -47,6 +54,25 @@ const enqueue = (game, label, action) => {
 }
 
 export const persistGameStart = (game) => {
+    if (game?.type === 'tournament') {
+        return Promise.resolve(null) // created by tournament coordinator via internal API
+    }
+    if (game?.type === 'bot') {
+        const info = botGameHuman(game)
+        const human = info?.human
+        if (!human?.id) return Promise.resolve(null) // guests never persisted
+        return enqueue(game, `create game ${game.id}`, () =>
+            createGameRecord({
+                uuid: game.id,
+                type: 'B',
+                player1_id: game.white?.id ?? null,
+                player2_id: game.black?.id ?? null,
+                bot_level: game.botLevel ?? info?.bot?.botLevel ?? 1,
+                is_public: game.isPublic !== false,
+            }),
+        )
+    }
+
     if (!hasRegisteredPlayer(game)) return Promise.resolve(null)
 
     return enqueue(game, `create game ${game.id}`, () =>
@@ -93,7 +119,7 @@ export const buildFinishPayload = (game) => {
 
     let endReason = game.endReason
     if (!winner && !DRAW_REASONS.has(endReason)) {
-        if (game.type === 'ranked' && endReason === 'abandoned') {
+        if ((game.type === 'ranked' || game.type === 'tournament') && endReason === 'abandoned') {
             endReason = 'draw_agreed'
         } else {
             return { payload: null, problem: 'winnerless' }

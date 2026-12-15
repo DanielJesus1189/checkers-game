@@ -35,7 +35,9 @@ it('registers a player and returns a Sanctum token with the user resource', func
 
     expect($user->role)->toBe(UserRole::Player)
         ->and($user->rank)->toBe(1000)
-        ->and($user->blocked)->toBeFalse();
+        ->and($user->blocked)->toBeFalse()
+        ->and($user->wallet)->not->toBeNull()
+        ->and($user->wallet->balance)->toBe(0);
 });
 
 it('does not allow public registration to inject role, rank, or blocked status', function () {

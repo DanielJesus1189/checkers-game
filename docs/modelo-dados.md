@@ -15,7 +15,8 @@ erDiagram
     USERS ||--o{ ADMIN_LOGS : logs
     TOURNAMENTS ||--o{ TOURNAMENT_PLAYERS : tem
     TOURNAMENTS ||--o{ TOURNAMENT_MATCHES : tem
-    TOURNAMENT_MATCHES ||--o| GAMES : cria
+    TOURNAMENTS ||--o{ TOURNAMENT_EVENTS : emite
+    TOURNAMENT_MATCHES ||--o{ GAMES : inclui_jogos_e_desforras
     SETTINGS {
         bigint id PK
         string key UK
@@ -87,9 +88,9 @@ erDiagram
     TRANSACTIONS {
         bigint id PK
         bigint user_id FK
-        string type "deposit | withdrawal | reversal | game_entry | game_prize | game_refund"
+        string type "deposit | withdrawal | reversal | game_entry | game_prize | game_refund | tournament_entry | tournament_refund | tournament_prize"
         string status "pending | completed | failed"
-        integer amount "signed Coins"
+        integer amount "signed currency units"
         integer balance_after
         integer fee
         integer euro_value
@@ -136,6 +137,13 @@ erDiagram
         integer rematch_count
         string status
     }
+    TOURNAMENT_EVENTS {
+        bigint id PK
+        bigint tournament_id FK
+        string type
+        json payload "nullable"
+        datetime created_at
+    }
 ```
 
 ## users
@@ -164,7 +172,10 @@ O Lab 05 mantém `player1_id`, `player2_id`, `winner_id`, `began_at`,
 - ranks before/after: snapshots para Elo.
 - `is_public`: jogos ranked/tournament são públicos; `C` e `B` podem ser privados.
 - `bot_level`: dificuldade do bot em jogos `B` (nullable).
-- `tournament_match_id`: ligação ao bracket da Fase 4 (nullable).
+- `tournament_match_id`: ligação ao bracket da Fase 4 (nullable); várias linhas
+  `games` podem apontar à mesma partida, uma por jogo/desforra. O `game_uuid`
+  exposto para uma partida pronta é `null`; em curso identifica o jogo ativo e,
+  quando terminada, o jogo mais recente.
 - Enums PHP: `GameType`, `GameStatus` e `GameEndReason`, com casts no model.
 
 A migration da Fase 3
@@ -183,14 +194,19 @@ sempre a transação correspondente com `balance_after`.
 ## transactions
 
 Criada pela migration `2026_11_25_232804_create_transactions_table.php`.
-`type`: `deposit`, `withdrawal`, `reversal`, `game_entry`, `game_prize` ou
-`game_refund`. `status`: `pending`, `completed` ou `failed`. `amount` é positivo
-para entradas e negativo para saídas; `fee` é a comissão em Coins. `euro_value`,
+`type`: `deposit`, `withdrawal`, `reversal`, `game_entry`, `game_prize`,
+`game_refund`, `tournament_entry`, `tournament_refund` ou `tournament_prize`.
+`status`: `pending`, `completed` ou `failed`. `amount` é positivo
+para entradas e negativo para saídas; `fee` é a comissão nas unidades
+monetárias configuradas. `euro_value`,
 `payment_type` e `payment_reference` descrevem operações de pagamento;
-`game_id` liga entradas, prémios e reembolsos ao jogo. `idempotency_key` é única
+`game_id` liga movimentos ao jogo; `tournament_id` liga movimentos ao torneio.
+`idempotency_key` é única
 e guardada no formato `{user_id}:{chave}`; `failure_reason` explica falhas e
 estados ambíguos. Índices por `(user_id, created_at)`, `(user_id, type)`,
 `(user_id, status)` e `game_id`.
+Levantamentos pendentes mantêm o débito reservado; uma rejeição confirmada
+grava um movimento `reversal` em vez de apagar o débito original.
 
 ## settings
 
@@ -198,12 +214,13 @@ Criada pela migration `2026_11_25_232802_create_settings_table.php` e semeada
 com `currency_name`, `currency_symbol`, `exchange_rate`, `fee_percent`,
 `rank_initial`, `rank_k` e `ranked_entry_fee`. `SettingsService` lê com cache de
 5 minutos e usa `config/checkers.php` como fallback; `put()` actualiza a linha e
-invalida a cache. É a fonte de verdade em runtime para câmbio, comissão, Elo e
-entrada ranked.
+invalida a cache. É a fonte de verdade em runtime para nome/símbolo monetário,
+câmbio, comissão (editável, inicialmente 10 %), Elo e entrada ranked.
 
-## Futuras tabelas
+## Torneios e eventos
 
-`tournaments`, `tournament_players`, `tournament_matches` e `admin_logs` seguem
-o modelo já decidido em `docs/decisoes.md` e serão implementados nas fases 4 e 5.
-`games` e `users` já existem; `wallets`, `transactions` e `settings` foram
-implementados na Fase 2.
+As tabelas `tournaments`, `tournament_players` e `tournament_matches` sustentam
+o bracket; `tournament_events` é um feed append-only das alterações
+administrativas de início/cancelamento consumidas pelo WebSocket com cursor.
+`admin_logs` regista as ações administrativas. O WebSocket não é autoridade do
+bracket, rank, saldo ou prémios.

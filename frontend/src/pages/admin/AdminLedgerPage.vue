@@ -14,8 +14,8 @@
       <label class="grid gap-1 text-sm">ID do torneio<Input v-model="filters.tournament_id" type="number" min="1" /></label>
       <label class="grid gap-1 text-sm">Data inicial<Input v-model="filters.date_from" type="date" /></label>
       <label class="grid gap-1 text-sm">Data final<Input v-model="filters.date_to" type="date" /></label>
-      <label class="grid gap-1 text-sm">Montante mín. (Coins)<Input v-model="filters.amount_min" type="number" /></label>
-      <label class="grid gap-1 text-sm">Montante máx. (Coins)<Input v-model="filters.amount_max" type="number" /></label>
+      <label class="grid gap-1 text-sm">Montante mín. ({{ currencyLabel }})<Input v-model="filters.amount_min" type="number" /></label>
+      <label class="grid gap-1 text-sm">Montante máx. ({{ currencyLabel }})<Input v-model="filters.amount_max" type="number" /></label>
       <template #actions>
         <Button type="button" variant="outline" @click="clearFilters">Limpar</Button>
         <Button type="button" variant="outline" :disabled="exporting" @click="exportCsv">{{ exporting ? 'A exportar…' : 'Exportar CSV' }}</Button>
@@ -40,7 +40,7 @@
       <CardContent class="space-y-3">
         <p v-if="store.reconciliationError" role="alert" class="text-sm text-destructive">{{ store.reconciliationError }}</p>
         <p v-else-if="store.reconciliation" :class="store.reconciliation.ok ? 'text-emerald-700' : 'text-destructive'">
-          {{ store.reconciliation.ok ? 'Reconciliação concluída: não foram encontradas inconsistências.' : `Foram encontradas ${store.reconciliation.inconsistencies?.length ?? 0} inconsistências.` }}
+          {{ store.reconciliation.ok ? 'Reconciliação concluída: não foram encontradas inconsistências nem pagamentos pendentes.' : `Foram encontradas ${store.reconciliation.inconsistencies?.length ?? 0} inconsistências e ${store.reconciliation.pending_transactions?.length ?? 0} pagamentos pendentes.` }}
           <span class="text-xs text-muted-foreground">Verificação executada em {{ reconciliationTime }} (hora local).</span>
         </p>
         <p class="text-xs text-muted-foreground">Verificação apenas de leitura; não altera saldos nem movimentos.</p>
@@ -50,6 +50,19 @@
             <tbody><tr v-for="(item, index) in store.reconciliation.inconsistencies" :key="`${item.user_id}-${index}`" class="border-b">
               <td class="p-2"><RouterLink :to="{ name: 'admin-user-detail', params: { id: item.user_id } }" class="underline">#{{ item.user_id }}</RouterLink></td>
               <td class="p-2">{{ item.type }}</td><td class="p-2"><CurrencyAmount :amount="item.expected" /></td><td class="p-2"><CurrencyAmount :amount="item.actual" /></td>
+            </tr></tbody>
+          </table>
+        </div>
+        <div v-if="store.reconciliation?.pending_transactions?.length" class="overflow-x-auto">
+          <h3 class="mb-2 text-sm font-medium">Pagamentos por reconciliar</h3>
+          <table class="w-full min-w-[32rem] text-left text-sm">
+            <thead><tr class="border-b"><th class="p-2">Transação</th><th class="p-2">Utilizador</th><th class="p-2">Tipo</th><th class="p-2">Criada</th><th class="p-2">Montante</th></tr></thead>
+            <tbody><tr v-for="transaction in store.reconciliation.pending_transactions" :key="transaction.id" class="border-b">
+              <td class="p-2"><Button type="button" variant="link" class="h-auto p-0" @click="showTransaction(transaction.id)">#{{ transaction.id }}</Button></td>
+              <td class="p-2"><RouterLink :to="{ name: 'admin-user-detail', params: { id: transaction.user_id } }" class="underline">{{ transaction.nickname || `#${transaction.user_id}` }}</RouterLink></td>
+              <td class="p-2">{{ transactionTypeLabels[transaction.type] ?? transaction.type }}</td>
+              <td class="p-2">{{ formatDateTime(transaction.created_at) }}</td>
+              <td class="p-2"><CurrencyAmount :amount="transaction.amount" /></td>
             </tr></tbody>
           </table>
         </div>
@@ -66,21 +79,22 @@
         <table class="w-full min-w-[72rem] text-left text-sm">
           <thead class="bg-muted/50"><tr>
             <th class="p-3"><button class="underline" @click="sortBy('created_at')">Data</button></th><th class="p-3">Utilizador</th><th class="p-3">Tipo</th><th class="p-3">Estado</th>
-            <th class="p-3"><button class="underline" @click="sortBy('amount_dc')">Montante</button></th><th class="p-3">Comissão</th><th class="p-3">Valor (€)</th>
-            <th class="p-3">Jogo / torneio</th><th class="p-3">Referência</th><th class="p-3">Saldo após</th><th class="p-3">Detalhe</th>
+            <th class="p-3"><button class="underline" @click="sortBy('amount')">Montante</button></th><th class="p-3">Comissão</th><th class="p-3">Valor (€)</th>
+            <th class="p-3">Método</th><th class="p-3">Jogo / torneio</th><th class="p-3">Referência</th><th class="p-3">Saldo após</th><th class="p-3">Detalhe</th>
           </tr></thead>
           <tbody><tr v-for="tx in store.ledger" :key="tx.id" class="border-t">
             <td class="p-3">{{ formatDateTime(tx.created_at) }}</td>
             <td class="p-3"><RouterLink :to="{ name: 'admin-user-detail', params: { id: tx.user_id } }" class="underline">{{ tx.user?.nickname || `#${tx.user_id}` }}</RouterLink></td>
             <td class="p-3">{{ transactionTypeLabels[tx.type] ?? tx.type }}</td><td class="p-3">{{ transactionStatusLabels[tx.status] ?? tx.status }}</td>
-            <td class="p-3"><CurrencyAmount :amount="tx.amount_dc" /></td><td class="p-3"><CurrencyAmount :amount="tx.fee_dc" /></td>
-            <td class="p-3">{{ tx.amount_eur === null ? '—' : formatEuro(tx.amount_eur) }}</td>
+            <td class="p-3"><CurrencyAmount :amount="tx.amount" /></td><td class="p-3"><CurrencyAmount :amount="tx.fee" /></td>
+            <td class="p-3">{{ tx.euro_value === null ? '—' : formatEuro(tx.euro_value) }}</td>
+            <td class="p-3">{{ paymentTypeLabels[tx.payment_type] ?? tx.payment_type ?? '—' }}</td>
             <td class="p-3">
               <RouterLink v-if="tx.game_id" :to="{ name: 'game-detail', params: { id: tx.game_id } }" class="underline">Jogo #{{ tx.game_id }}</RouterLink>
               <RouterLink v-else-if="tx.tournament_id" :to="{ name: 'tournament-detail', params: { id: tx.tournament_id } }" class="underline">Torneio #{{ tx.tournament_id }}</RouterLink>
               <span v-else>—</span>
             </td>
-            <td class="p-3">{{ maskReference(tx.reference || tx.external_reference) }}</td><td class="p-3"><CurrencyAmount :amount="tx.balance_after" /></td>
+            <td class="p-3">{{ maskReference(tx.payment_reference) }}</td><td class="p-3"><CurrencyAmount :amount="tx.balance_after" /></td>
             <td class="p-3"><Button type="button" variant="link" class="h-auto p-0" @click="showTransaction(tx.id)">Abrir</Button></td>
           </tr></tbody>
         </table>
@@ -89,7 +103,8 @@
         <article v-for="tx in store.ledger" :key="tx.id" class="space-y-2 rounded-lg border p-4 text-sm">
           <div class="flex justify-between gap-2"><span class="font-medium">{{ transactionTypeLabels[tx.type] ?? tx.type }}</span><span>{{ formatDateTime(tx.created_at) }}</span></div>
           <RouterLink :to="{ name: 'admin-user-detail', params: { id: tx.user_id } }" class="underline">{{ tx.user?.nickname || `Utilizador #${tx.user_id}` }}</RouterLink>
-          <p>Montante: <CurrencyAmount :amount="tx.amount_dc" /> · Comissão: <CurrencyAmount :amount="tx.fee_dc" /></p>
+          <p>Montante: <CurrencyAmount :amount="tx.amount" /> · Comissão: <CurrencyAmount :amount="tx.fee" /></p>
+          <p v-if="tx.payment_type">Método: {{ paymentTypeLabels[tx.payment_type] ?? tx.payment_type }}</p>
           <p>Estado: {{ transactionStatusLabels[tx.status] ?? tx.status }} · Saldo após: <CurrencyAmount :amount="tx.balance_after" /></p>
           <Button type="button" variant="link" class="h-auto p-0" @click="showTransaction(tx.id)">Ver detalhe</Button>
         </article>
@@ -105,8 +120,10 @@
         <dl v-else-if="store.transaction" class="grid grid-cols-2 gap-3 text-sm">
           <dt>ID</dt><dd>{{ store.transaction.id }}</dd><dt>Utilizador</dt><dd><RouterLink :to="{ name: 'admin-user-detail', params: { id: store.transaction.user_id } }" class="underline">#{{ store.transaction.user_id }}</RouterLink></dd>
           <dt>Tipo</dt><dd>{{ transactionTypeLabels[store.transaction.type] ?? store.transaction.type }}</dd><dt>Estado</dt><dd>{{ transactionStatusLabels[store.transaction.status] ?? store.transaction.status }}</dd>
-          <dt>Montante</dt><dd><CurrencyAmount :amount="store.transaction.amount_dc" /></dd><dt>Comissão</dt><dd><CurrencyAmount :amount="store.transaction.fee_dc" /></dd>
-          <dt>Referência</dt><dd>{{ maskReference(store.transaction.reference || store.transaction.external_reference) }}</dd><dt>Notas</dt><dd>{{ store.transaction.notes || '—' }}</dd>
+          <dt>Montante</dt><dd><CurrencyAmount :amount="store.transaction.amount" /></dd><dt>Comissão</dt><dd><CurrencyAmount :amount="store.transaction.fee" /></dd>
+          <dt>Valor em euros</dt><dd>{{ store.transaction.euro_value === null ? '—' : formatEuro(store.transaction.euro_value) }}</dd>
+          <dt>Método</dt><dd>{{ paymentTypeLabels[store.transaction.payment_type] ?? store.transaction.payment_type ?? '—' }}</dd>
+          <dt>Referência</dt><dd>{{ maskReference(store.transaction.payment_reference) }}</dd><dt>Motivo</dt><dd>{{ store.transaction.failure_reason || '—' }}</dd>
         </dl>
         <div class="flex justify-end"><Button type="button" variant="outline" @click="store.transaction = null; store.transactionError = ''">Fechar</Button></div>
       </section>
@@ -115,7 +132,7 @@
 </template>
 
 <script setup>
-import { nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
 
@@ -131,7 +148,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { useUrlFilters } from '@/composables/useUrlFilters'
 import { formatDateTime, formatEuro, formatInteger } from '@/lib/formatters'
-import { transactionStatusLabels, transactionTypeLabels } from '@/lib/labels'
+import { paymentTypeLabels, transactionStatusLabels, transactionTypeLabels } from '@/lib/labels'
 import { useAdminStore } from '@/stores/admin'
 import { useAPIStore } from '@/stores/api'
 import { useSettingsStore } from '@/stores/settings'
@@ -148,8 +165,9 @@ const { filters, syncToUrl } = useUrlFilters({
 const exporting = ref(false)
 const exportError = ref('')
 const reconciliationTime = ref('')
+const currencyLabel = computed(() => settingsStore.currencySymbol || settingsStore.currencyName || 'unidades')
 const params = () => Object.fromEntries(Object.entries(filters).filter(([key, value]) => key !== 'page' && value !== ''))
-const coins = (amount) => `${formatInteger(amount)} ${settingsStore.currencySymbol || settingsStore.currencyName}`
+const coins = (amount) => `${formatInteger(amount)} ${currencyLabel.value}`
 const maskReference = (value) => {
   if (!value) return '—'
   const text = String(value)

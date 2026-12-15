@@ -59,6 +59,7 @@ componentes shadcn-vue/vue-sonner.
 - Não traduzir identificadores técnicos: nomes de código, ficheiros/pastas,
   rotas, campos JSON, valores/nomes de enums, colunas/tabelas BD, nomes de
   eventos Socket.IO, códigos de erro estáveis e variáveis de ambiente.
-- Moeda virtual: **Coins** (singular **1 Coin**). Nunca usar "Coins",
-  "Coin" nem a abreviatura "Coins". O frontend formata montantes a partir das
-  definições (`currency_symbol`/`currency_name`) e trata singular/plural.
+- O nome e o símbolo monetário são lidos de `currency_name` e
+  `currency_symbol` nas definições (valores iniciais: `Coins`); a interface usa
+  `CurrencyAmount` e apresenta o singular a partir da definição. Nunca usar
+  `DC` ou `Dama Coins`.

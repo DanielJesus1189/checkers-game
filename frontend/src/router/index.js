@@ -19,6 +19,7 @@ const router = createRouter({
     { path: '/wallet', name: 'wallet', component: () => import('@/pages/wallet/WalletPage.vue'), meta: { requiresAuth: true, title: 'Carteira' } },
     { path: '/history', name: 'history', component: () => import('@/pages/history/HistoryPage.vue'), meta: { requiresAuth: true, title: 'Histórico' } },
     { path: '/games/lobby', name: 'game-lobby', component: () => import('@/pages/games/GameLobbyPage.vue'), meta: { title: 'Jogar' } },
+    { path: '/games/bot', name: 'bot-game', component: () => import('@/pages/games/BotGamePage.vue'), meta: { title: 'Contra bot' } },
     { path: '/games/ranked', name: 'ranked-queue', component: () => import('@/pages/games/RankedQueuePage.vue'), meta: { requiresAuth: true, title: 'Competitivo' } },
     { path: '/games/live', name: 'live-games', component: () => import('@/pages/games/LiveGamesPage.vue'), meta: { title: 'Ao vivo' } },
     { path: '/games/:id/watch', name: 'watch-game', component: () => import('@/pages/games/WatchGamePage.vue'), meta: { title: 'Assistir' } },

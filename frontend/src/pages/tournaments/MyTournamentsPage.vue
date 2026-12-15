@@ -36,6 +36,7 @@
               </RouterLink>
               <div class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <span>{{ reachedStage(tournament) }}</span>
+                <span v-if="hasPendingMatch(tournament.id)" class="rounded bg-amber-100 px-2 py-0.5 font-medium text-amber-900">Partida pronta</span>
                 <span aria-hidden="true">·</span>
                 <span>Prémio: {{ prizeWon(tournament) }}</span>
               </div>
@@ -74,11 +75,16 @@ import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
 import { useTournamentsStore } from '@/stores/tournaments'
 import { useCurrencyFormat } from '@/composables/useCurrencyFormat'
+import { useSocketStore } from '@/stores/socket'
 
 const authStore = useAuthStore()
 const settingsStore = useSettingsStore()
 const store = useTournamentsStore()
+const socketStore = useSocketStore()
 const { formatCoins } = useCurrencyFormat()
+const hasPendingMatch = (tournamentId) => socketStore.tournamentPendingMatches.some(
+  (match) => Number(match.tournamentId) === Number(tournamentId),
+)
 
 const load = async () => {
   await store.loadMyTournaments().catch(() => {})

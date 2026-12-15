@@ -16,7 +16,7 @@ const app = createApp(App)
 const socket = io(appSettings.webSocketBaseUrl, {
   transports: ['websocket'],
   auth: {
-    token: localStorage.getItem('token') || null,
+    token: sessionStorage.getItem('token') || null,
     guestKey: sessionStorage.getItem('checkers.guestKey') || null,
   },
 })

@@ -12,6 +12,7 @@ import {
 } from '../state/connection.js'
 import { handleIdentityGone, handleSpectatorDisconnect, resumeGameForSession, sendGames } from './game.js'
 import { handleRankedIdentityGone, handleRankedReconnect } from './ranked.js'
+import { sendPendingMatchesForSocket } from './tournament.js'
 
 const GUEST_KEY_PATTERN = /^[A-Za-z0-9_-]{16,64}$/
 
@@ -162,6 +163,7 @@ export const handleConnectionEvents = (io, socket) => {
 
         socket.emit('joined', confirmed)
         if (typeof ack === 'function') ack(confirmed)
+        sendPendingMatchesForSocket(socket)
         sendGames(io)
 
         console.log(

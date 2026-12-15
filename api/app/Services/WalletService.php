@@ -81,9 +81,26 @@ final class WalletService
         int $amount,
         TransactionType $type,
         array $metadata = [],
+        ?string $idempotencyKey = null,
     ): Transaction {
         if ($amount <= 0) {
             throw new InvalidArgumentException('O montante a creditar tem de ser positivo.');
+        }
+
+        if ($idempotencyKey !== null && $idempotencyKey !== '') {
+            $existing = $this->findByIdempotencyKey($user, $idempotencyKey);
+            if ($existing !== null) {
+                if ($existing->type !== $type || $existing->amount !== $amount) {
+                    throw new InvalidArgumentException('A chave de idempotência já foi usada para outro crédito.');
+                }
+                if ($existing->status === TransactionStatus::Completed) {
+                    return $existing;
+                }
+
+                throw new InvalidArgumentException('A chave de idempotência pertence a um crédito que não está concluído.');
+            }
+
+            $metadata['idempotency_key'] = $this->idempotencyKey($user, $idempotencyKey);
         }
 
         return DB::transaction(function () use ($user, $amount, $type, $metadata): Transaction {
@@ -114,6 +131,17 @@ final class WalletService
     ): Transaction {
         if ($amount <= 0) {
             throw new InvalidArgumentException('O montante a debitar tem de ser positivo.');
+        }
+
+        if ($idempotencyKey !== null && $idempotencyKey !== '') {
+            $existing = $this->findByIdempotencyKey($user, $idempotencyKey);
+            if ($existing !== null) {
+                if ($existing->type !== TransactionType::Withdrawal || $existing->amount !== -$amount) {
+                    throw new InvalidArgumentException('A chave de idempotência já foi usada para outro débito.');
+                }
+
+                return $existing;
+            }
         }
 
         return DB::transaction(function () use ($user, $amount, $metadata, $idempotencyKey): Transaction {
@@ -149,85 +177,200 @@ final class WalletService
 
     public function completePendingCredit(Transaction $transaction): Transaction
     {
+        if ($transaction->type !== TransactionType::Deposit) {
+            throw new InvalidArgumentException('Só um depósito pendente pode ser creditado.');
+        }
+
         if ($transaction->amount <= 0) {
             throw new InvalidArgumentException('A transação a creditar tem de ter um montante positivo.');
         }
 
         return DB::transaction(function () use ($transaction): Transaction {
-            $wallet = $this->walletFor($transaction->user);
-            $wallet->increment('balance', $transaction->amount);
+            $current = Transaction::query()->findOrFail($transaction->id);
 
-            $transaction->update([
-                'status' => TransactionStatus::Completed,
-                'balance_after' => (int) $wallet->balance,
-                'failure_reason' => null,
+            if ($current->status === TransactionStatus::Completed) {
+                return $current;
+            }
+
+            if ($current->status !== TransactionStatus::Pending) {
+                throw new InvalidArgumentException('Só um depósito pendente pode ser creditado.');
+            }
+
+            $claimed = DB::table('transactions')
+                ->where('id', $current->id)
+                ->where('status', TransactionStatus::Pending->value)
+                ->update([
+                    'status' => TransactionStatus::Completed->value,
+                    'failure_reason' => null,
+                    'updated_at' => now(),
+                ]);
+
+            if ($claimed !== 1) {
+                $current = Transaction::query()->findOrFail($current->id);
+                if ($current->status === TransactionStatus::Completed) {
+                    return $current;
+                }
+
+                throw new InvalidArgumentException('O depósito já não está pendente.');
+            }
+
+            $wallet = $this->walletFor($current->user);
+            DB::table('wallets')->where('id', $wallet->id)->increment('balance', $current->amount);
+            $balanceAfter = (int) DB::table('wallets')->where('id', $wallet->id)->value('balance');
+
+            DB::table('transactions')->where('id', $current->id)->update([
+                'balance_after' => $balanceAfter,
+                'updated_at' => now(),
             ]);
 
-            return $transaction->refresh();
+            return Transaction::query()->findOrFail($current->id);
         }, 3);
     }
 
     public function completePending(Transaction $transaction): Transaction
     {
-        $transaction->update([
-            'status' => TransactionStatus::Completed,
-            'failure_reason' => null,
-        ]);
+        if ($transaction->type !== TransactionType::Withdrawal) {
+            throw new InvalidArgumentException('Só um levantamento pendente pode ser concluído.');
+        }
 
-        return $transaction->refresh();
+        return DB::transaction(function () use ($transaction): Transaction {
+            $current = Transaction::query()->findOrFail($transaction->id);
+            if ($current->status === TransactionStatus::Completed) {
+                return $current;
+            }
+            if ($current->status !== TransactionStatus::Pending) {
+                throw new InvalidArgumentException('Só um levantamento pendente pode ser concluído.');
+            }
+
+            $claimed = DB::table('transactions')
+                ->where('id', $current->id)
+                ->where('status', TransactionStatus::Pending->value)
+                ->update([
+                    'status' => TransactionStatus::Completed->value,
+                    'failure_reason' => null,
+                    'updated_at' => now(),
+                ]);
+
+            if ($claimed !== 1) {
+                $current = Transaction::query()->findOrFail($current->id);
+                if ($current->status === TransactionStatus::Completed) {
+                    return $current;
+                }
+
+                throw new InvalidArgumentException('O levantamento já não está pendente.');
+            }
+
+            return Transaction::query()->findOrFail($current->id);
+        }, 3);
     }
 
     public function markFailed(Transaction $transaction, string $reason): Transaction
     {
-        $transaction->update([
-            'status' => TransactionStatus::Failed,
-            'failure_reason' => $reason,
-        ]);
+        return DB::transaction(function () use ($transaction, $reason): Transaction {
+            $current = Transaction::query()->findOrFail($transaction->id);
+            if ($current->status === TransactionStatus::Failed) {
+                return $current;
+            }
+            if ($current->status !== TransactionStatus::Pending) {
+                throw new InvalidArgumentException('Só uma transação pendente pode ser marcada como falhada.');
+            }
 
-        return $transaction->refresh();
+            DB::table('transactions')
+                ->where('id', $current->id)
+                ->where('status', TransactionStatus::Pending->value)
+                ->update([
+                    'status' => TransactionStatus::Failed->value,
+                    'failure_reason' => $reason,
+                    'updated_at' => now(),
+                ]);
+
+            return Transaction::query()->findOrFail($current->id);
+        }, 3);
     }
 
     public function markPendingWithReason(Transaction $transaction, string $reason): Transaction
     {
-        $transaction->update([
-            'status' => TransactionStatus::Pending,
-            'failure_reason' => $reason,
-        ]);
+        return DB::transaction(function () use ($transaction, $reason): Transaction {
+            $current = Transaction::query()->findOrFail($transaction->id);
+            if ($current->status !== TransactionStatus::Pending) {
+                throw new InvalidArgumentException('Só uma transação pendente pode aguardar reconciliação.');
+            }
 
-        return $transaction->refresh();
+            DB::table('transactions')
+                ->where('id', $current->id)
+                ->where('status', TransactionStatus::Pending->value)
+                ->update([
+                    'failure_reason' => $reason,
+                    'updated_at' => now(),
+                ]);
+
+            return Transaction::query()->findOrFail($current->id);
+        }, 3);
     }
 
     public function reverseDebit(Transaction $original, string $reason): Transaction
     {
+        if ($original->type !== TransactionType::Withdrawal) {
+            throw new InvalidArgumentException('Só é possível reverter um levantamento.');
+        }
+
         if ($original->amount >= 0) {
             throw new InvalidArgumentException('Só é possível reverter um débito.');
         }
 
         return DB::transaction(function () use ($original, $reason): Transaction {
-            $original->update([
-                'status' => TransactionStatus::Failed,
-                'failure_reason' => $reason,
-            ]);
+            $transaction = Transaction::query()->findOrFail($original->id);
+            $rawKey = sprintf('withdrawal-reversal:%d', $transaction->id);
+            $idempotencyKey = $this->idempotencyKey($transaction->user, $rawKey);
+            $existing = Transaction::query()->where('idempotency_key', $idempotencyKey)->first();
 
-            $wallet = $this->walletFor($original->user);
-            $reversalAmount = abs($original->amount);
-            $wallet->increment('balance', $reversalAmount);
+            if ($existing !== null) {
+                return $existing;
+            }
+
+            if ($transaction->status !== TransactionStatus::Pending) {
+                throw new InvalidArgumentException('Só um levantamento pendente pode ser revertido.');
+            }
+
+            $claimed = DB::table('transactions')
+                ->where('id', $transaction->id)
+                ->where('status', TransactionStatus::Pending->value)
+                ->update([
+                    'status' => TransactionStatus::Failed->value,
+                    'failure_reason' => $reason,
+                    'updated_at' => now(),
+                ]);
+
+            if ($claimed !== 1) {
+                $existing = Transaction::query()->where('idempotency_key', $idempotencyKey)->first();
+                if ($existing !== null) {
+                    return $existing;
+                }
+
+                throw new InvalidArgumentException('O levantamento já não está pendente.');
+            }
+
+            $wallet = $this->walletFor($transaction->user);
+            $reversalAmount = abs($transaction->amount);
+            DB::table('wallets')->where('id', $wallet->id)->increment('balance', $reversalAmount);
+            $balanceAfter = (int) DB::table('wallets')->where('id', $wallet->id)->value('balance');
 
             return $this->createTransaction(
                 $wallet,
                 TransactionType::Reversal,
                 TransactionStatus::Completed,
                 $reversalAmount,
-                (int) $wallet->balance,
+                $balanceAfter,
                 [
                     'fee' => 0,
-                    'euro_value' => $original->euro_value,
-                    'payment_type' => $original->payment_type?->value,
-                    'payment_reference' => $original->payment_reference,
+                    'euro_value' => $transaction->euro_value,
+                    'payment_type' => $transaction->payment_type?->value,
+                    'payment_reference' => $transaction->payment_reference,
+                    'idempotency_key' => $idempotencyKey,
                     'failure_reason' => sprintf(
-                        'Reversal of transaction %d (intended fee %d): %s',
-                        $original->id,
-                        $original->fee,
+                        'Anulação da transação %d (comissão prevista %d): %s',
+                        $transaction->id,
+                        $transaction->fee,
                         $reason,
                     ),
                 ],
@@ -310,13 +453,19 @@ final class WalletService
         }, 3);
     }
 
-    public function debitForTournament(User $user, int $amount, Tournament $tournament): Transaction
-    {
+    public function debitForTournament(
+        User $user,
+        int $amount,
+        Tournament $tournament,
+        ?string $registrationKey = null,
+    ): Transaction {
         if ($amount <= 0) {
             throw new InvalidArgumentException('O valor de entrada do torneio tem de ser positivo.');
         }
 
-        $rawKey = sprintf('tournament-entry:%d', $tournament->id);
+        $rawKey = $registrationKey === null
+            ? sprintf('tournament-entry:%d', $tournament->id)
+            : sprintf('tournament-entry:%d:%s', $tournament->id, $registrationKey);
         $existing = $this->findByIdempotencyKey($user, $rawKey);
 
         if ($existing !== null) {

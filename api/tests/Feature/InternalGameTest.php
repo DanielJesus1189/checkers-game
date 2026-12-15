@@ -84,7 +84,11 @@ it('charges both players exactly the ranked entry fee with game ledger rows', fu
     $this->postJson('/api/internal/games', $payload)
         ->assertCreated()
         ->assertJsonPath('data.entry_fee', 5)
-        ->assertJsonPath('data.status', 'PL');
+        ->assertJsonPath('data.status', 'PL')
+        ->assertJsonPath('settlement.balances.0.user_id', $player1->id)
+        ->assertJsonPath('settlement.balances.0.balance', 95)
+        ->assertJsonPath('settlement.balances.1.user_id', $player2->id)
+        ->assertJsonPath('settlement.balances.1.balance', 95);
 
     expect(app(WalletService::class)->balanceFor($player1))->toBe(95)
         ->and(app(WalletService::class)->balanceFor($player2))->toBe(95)

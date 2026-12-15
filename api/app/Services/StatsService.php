@@ -7,6 +7,7 @@ use App\Models\Tournament;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Models\Wallet;
+use App\TransactionType;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -59,16 +60,18 @@ class StatsService
         $gamesInterrupted = (clone $gamesQuery)->where('status', 'I')->count();
 
         $economy = [
-            'deposits_eur' => (int) Transaction::query()->where('type', 'deposit')->where('status', 'completed')->whereBetween('created_at', [$fromDate, $toDate])->sum('amount_eur'),
-            'deposits_dc' => (int) Transaction::query()->where('type', 'deposit')->where('status', 'completed')->whereBetween('created_at', [$fromDate, $toDate])->sum('amount_dc'),
-            'withdrawals_eur' => (int) Transaction::query()->where('type', 'withdrawal')->where('status', 'completed')->whereBetween('created_at', [$fromDate, $toDate])->sum('amount_eur'),
-            'withdrawals_dc' => (int) Transaction::query()->where('type', 'withdrawal')->where('status', 'completed')->whereBetween('created_at', [$fromDate, $toDate])->sum('amount_dc'),
-            'platform_fee_dc' => (int) Transaction::query()->where('status', 'completed')->whereBetween('created_at', [$fromDate, $toDate])->sum('fee_dc'),
-            'ranked_entries_dc' => (int) Transaction::query()->where('type', 'ranked_entry')->where('status', 'completed')->whereBetween('created_at', [$fromDate, $toDate])->sum('amount_dc'),
-            'ranked_prizes_dc' => (int) Transaction::query()->where('type', 'ranked_prize')->where('status', 'completed')->whereBetween('created_at', [$fromDate, $toDate])->sum('amount_dc'),
-            'tournament_entries_dc' => (int) Transaction::query()->where('type', 'tournament_entry')->where('status', 'completed')->whereBetween('created_at', [$fromDate, $toDate])->sum('amount_dc'),
-            'tournament_prizes_dc' => (int) Transaction::query()->where('type', 'tournament_prize')->where('status', 'completed')->whereBetween('created_at', [$fromDate, $toDate])->sum('amount_dc'),
-            'total_dc_in_circulation' => (int) Wallet::query()->sum('balance'),
+            'deposits_eur' => (int) Transaction::query()->where('type', 'deposit')->where('status', 'completed')->whereBetween('created_at', [$fromDate, $toDate])->sum('euro_value'),
+            'deposits_coins' => (int) Transaction::query()->where('type', 'deposit')->where('status', 'completed')->whereBetween('created_at', [$fromDate, $toDate])->sum('amount'),
+            'withdrawals_eur' => (int) Transaction::query()->where('type', 'withdrawal')->where('status', 'completed')->whereBetween('created_at', [$fromDate, $toDate])->sum('euro_value'),
+            'withdrawals_coins' => (int) Transaction::query()->where('type', 'withdrawal')->where('status', 'completed')->whereBetween('created_at', [$fromDate, $toDate])->sum('amount'),
+            'platform_fee_coins' => (int) Transaction::query()->where('status', 'completed')->whereBetween('created_at', [$fromDate, $toDate])->sum('fee'),
+            'ranked_entries_coins' => (int) Transaction::query()->where('type', TransactionType::GameEntry)->where('status', 'completed')->whereBetween('created_at', [$fromDate, $toDate])->sum('amount'),
+            'ranked_prizes_coins' => (int) Transaction::query()->where('type', TransactionType::GamePrize)->where('status', 'completed')->whereBetween('created_at', [$fromDate, $toDate])->sum('amount'),
+            'tournament_entries_coins' => (int) Transaction::query()->where('type', TransactionType::TournamentEntry)->where('status', 'completed')->whereBetween('created_at', [$fromDate, $toDate])->sum('amount'),
+            'tournament_prizes_coins' => (int) Transaction::query()->where('type', TransactionType::TournamentPrize)->where('status', 'completed')->whereBetween('created_at', [$fromDate, $toDate])->sum('amount'),
+            'tournament_refunds_coins' => (int) Transaction::query()->where('type', TransactionType::TournamentRefund)->where('status', 'completed')->whereBetween('created_at', [$fromDate, $toDate])->sum('amount'),
+            'game_refunds_coins' => (int) Transaction::query()->where('type', TransactionType::GameRefund)->where('status', 'completed')->whereBetween('created_at', [$fromDate, $toDate])->sum('amount'),
+            'total_coins_in_circulation' => (int) Wallet::query()->sum('balance'),
         ];
 
         $tournamentsByStatus = Tournament::query()

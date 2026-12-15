@@ -22,6 +22,7 @@
         <option value="all">Todos</option>
         <option value="casual">Casual</option>
         <option value="ranked">Competitivo</option>
+        <option value="tournament">Torneios</option>
       </select>
       <span class="text-sm text-muted-foreground">{{ filteredGames.length }} jogo(s)</span>
     </div>
@@ -39,13 +40,15 @@
         <CardHeader class="pb-3">
           <div class="flex flex-wrap items-center gap-2">
             <Badge :variant="game.type === 'ranked' ? 'secondary' : 'outline'">
-              {{ game.type === 'ranked' ? 'Competitivo' : 'Casual' }}
+              {{ game.type === 'ranked' ? 'Competitivo' : game.type === 'tournament' ? 'Torneio' : 'Casual' }}
             </Badge>
+            <Badge v-if="game.tournament?.roundLabel" variant="outline">{{ game.tournament.roundLabel }}</Badge>
             <Badge variant="outline">{{ spectatorLabels.count(game.spectators ?? 0) }}</Badge>
           </div>
           <CardTitle class="text-base">
             {{ playerName(game.players?.white) }} vs {{ playerName(game.players?.black) }}
           </CardTitle>
+          <CardDescription v-if="game.tournament?.name">{{ game.tournament.name }}</CardDescription>
           <CardDescription>
             Jogada {{ game.moveNumber ?? 0 }} · {{ elapsedLabel(game.startedAt) }} · {{ clockLabel(game.clockSeconds) }}
           </CardDescription>

@@ -34,7 +34,7 @@ final class PaymentGatewayService
                     'value' => $value,
                 ]);
         } catch (ConnectionException) {
-            return GatewayResult::ambiguous('O gateway não respondeu; a transação permanece pendente.');
+            return GatewayResult::ambiguous(null, 'O gateway não respondeu; a transação permanece pendente.');
         }
 
         if ($response->status() === 201) {
@@ -48,6 +48,13 @@ final class PaymentGatewayService
             return GatewayResult::invalid(
                 $this->normalizeErrors($payload),
                 $this->failureMessage($payload, 'Os dados de pagamento foram rejeitados.'),
+            );
+        }
+
+        if ($response->serverError() || $response->status() === 408 || $response->successful()) {
+            return GatewayResult::ambiguous(
+                $response->status(),
+                'O gateway devolveu uma resposta ambígua; a transação permanece pendente para reconciliação.',
             );
         }
 

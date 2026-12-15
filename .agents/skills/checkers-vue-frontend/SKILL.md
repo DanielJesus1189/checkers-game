@@ -18,7 +18,8 @@ description: "Frontend Vue 3.5/Vite 8/Pinia 4/Router 5/Tailwind 4/shadcn-vue/vue
 
 ## Autenticação
 
-- Guardar o token em `localStorage` sob `token`; não cachear o utilizador.
+- Guardar o token em `sessionStorage` sob `token`, conforme a regra de sessão
+  do projecto; não cachear o utilizador entre separadores.
 - Restaurar sessão com `_firstRoute`, `reloadLocalToken()` e `loadCurrentUser()`.
 - POST `/api/login` gera o token; GET `/api/users/me` devolve o utilizador.
 - POST `/api/logout` revoga o token atual.
@@ -29,7 +30,7 @@ description: "Frontend Vue 3.5/Vite 8/Pinia 4/Router 5/Tailwind 4/shadcn-vue/vue
 - URLs: `VITE_WS_BASE_URL`, `VITE_API_BASE_URL`, `VITE_WEB_BASE_URL`.
 - `socket` store mantém `joined`, `connected`, `identity`, `guestKey`,
   `activeGameId`, `emitJoin`, `emitLeave`, `handleConnection`.
-- Em `connect`, emitir `join` com o Sanctum token (`localStorage.token`) e/ou a
+- Em `connect`, emitir `join` com o Sanctum token (`sessionStorage.token`) e/ou a
   `guestKey` de `sessionStorage`. Sem token, entra como convidado.
 - Guardar a `guestKey` devolvida em `joined` sob `checkers.guestKey`; reenviá-la
   em reloads para retomar o lugar.
@@ -100,8 +101,8 @@ implementa regras de jogo. O servidor aplica a única regraset hardcoded em
   `CurrencyAmount`, `ConfirmDialog`, `PageHeader`, `FilterBar` e paginação.
 - Filtros administrativos sincronizados com a query string. Não inventar séries
   diárias que a API não fornece; exportar CSV com o Bearer token.
-- Limitações conhecidas: estatísticas sem séries temporais, CSV sem aplicar
-  filtros, criação sem papel, ausência de logs de torneios e divergência na
+- Limitações conhecidas: estatísticas sem séries temporais, criação sem papel,
+  ausência de logs de torneios e divergência na
   validação/pagamento dos esquemas de prémios.
 
 
@@ -111,3 +112,31 @@ implementa regras de jogo. O servidor aplica a única regraset hardcoded em
 - `LiveGamePage.vue` redireciona não-jogador para watch; `WatchGamePage.vue` redireciona jogador para play.
 - CheckersBoard em modo leitura: `disabled=true`, `legalMoves=[]`.
 - Fase 13: jogos bot aparecem como casual público; sem wallet/rank. Fase 14: torneios reutilizam live/watch.
+
+## Fase 14 — torneios em tempo real
+
+- O store `socket.js` acompanha partidas pendentes, confirmação de presença,
+  bracket, settlement, saldo e resultados pessoais do torneio.
+- `TournamentMatchBanner.vue` mostra adversário, ronda, prazo ajustado pelo
+  relógio do servidor, estado do check-in e desforras.
+- `TournamentDetailPage.vue` subscreve o bracket, oferece check-in, destaca a
+  partida do utilizador e liga para assistir partidas públicas.
+- Jogos `type: 'tournament'` mostram contexto do torneio e não apresentam ações
+  de proposta de empate. O frontend não implementa regras nem calcula prémios.
+- Nome/símbolo monetário vêm das definições; mensagens visíveis em pt-PT.
+
+## Carteira e pagamentos (Fases 2/6)
+
+- `/wallet` é protegida por autenticação; usar a instância Axios única e as
+  stores `wallet` e `settings`.
+- Depósito/levantamento validam localmente os cinco formatos de referência,
+  apresentam pré-visualização inteira com `exchange_rate`/`fee_percent` e usam
+  `ConfirmDialog` antes do envio.
+- Montantes são renderizados com `CurrencyAmount`; nome/símbolo vêm das
+  definições, sem rótulos monetários hard-coded.
+- Cada tentativa cria `Idempotency-Key`; conservar a mesma chave se o resultado
+  da chamada for ambíguo. Mostrar estado pendente e nunca reenviar com uma chave
+  nova até reconciliação.
+- O histórico inclui filtros, paginação, comissão, valor em euros, saldo após,
+  estado e referências mascaradas. Atualizar o saldo após operações e
+  `wallet-updated`.

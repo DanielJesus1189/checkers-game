@@ -4,6 +4,7 @@ use App\Exceptions\InsufficientBalanceException;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Services\WalletService;
+use App\TransactionStatus;
 use App\TransactionType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -60,4 +61,36 @@ it('refuses to debit below zero', function () {
         ->toThrow(InsufficientBalanceException::class);
 
     expect(app(WalletService::class)->balanceFor($user))->toBe(50);
+});
+
+it('does not apply a pending deposit credit more than once', function () {
+    $user = User::factory()->create();
+    Wallet::factory()->for($user)->withBalance(25)->create();
+    $service = app(WalletService::class);
+    $pending = $service->recordPending($user, 90, TransactionType::Deposit);
+
+    $first = $service->completePendingCredit($pending);
+    $second = $service->completePendingCredit($pending);
+
+    expect($first->id)->toBe($second->id)
+        ->and($second->status)->toBe(TransactionStatus::Completed)
+        ->and($second->balance_after)->toBe(115)
+        ->and($service->balanceFor($user))->toBe(115)
+        ->and($user->transactions()->count())->toBe(1);
+});
+
+it('reverses a pending withdrawal at most once', function () {
+    $user = User::factory()->create();
+    Wallet::factory()->for($user)->withBalance(100)->create();
+    $service = app(WalletService::class);
+    $pending = $service->reserveDebit($user, 100, ['euro_value' => 9, 'fee' => 10]);
+
+    $first = $service->reverseDebit($pending, 'Gateway rejeitou o levantamento.');
+    $second = $service->reverseDebit($pending, 'Gateway rejeitou o levantamento.');
+
+    expect($first->id)->toBe($second->id)
+        ->and($second->type)->toBe(TransactionType::Reversal)
+        ->and($second->balance_after)->toBe(100)
+        ->and($service->balanceFor($user))->toBe(100)
+        ->and($user->transactions()->where('type', TransactionType::Reversal)->count())->toBe(1);
 });

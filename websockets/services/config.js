@@ -40,6 +40,13 @@ const readEnv = () => ({
     rankedStartAttempts: toNumber(process.env.RANKED_START_ATTEMPTS, 3),
     maxSpectatorsPerGame: toNumber(process.env.MAX_SPECTATORS_PER_GAME, 100),
     maxWatchingPerIdentity: toNumber(process.env.MAX_WATCHING_PER_IDENTITY, 3),
+    maxBotGames: toNumber(process.env.MAX_BOT_GAMES, 10),
+    botDelayMinMs: toNumber(process.env.BOT_DELAY_MIN_MS, 500),
+    botDelayMaxMs: toNumber(process.env.BOT_DELAY_MAX_MS, 1200),
+    tournamentsRealtimeEnabled: process.env.TOURNAMENTS_REALTIME_ENABLED === 'true',
+    tournamentPollSeconds: toNumber(process.env.TOURNAMENT_POLL_SECONDS, 5),
+    matchCheckinSeconds: toNumber(process.env.MATCH_CHECKIN_SECONDS, 120),
+    tournamentCacheTtlMs: toNumber(process.env.TOURNAMENT_CACHE_TTL_MS, 2000),
 })
 
 export const config = readEnv()

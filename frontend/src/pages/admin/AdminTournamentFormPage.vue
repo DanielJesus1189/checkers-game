@@ -6,7 +6,7 @@
     <form v-else class="space-y-5" @submit.prevent="save">
       <label class="grid gap-1 text-sm">Nome<Input v-model="form.name" required maxlength="255" /><span v-if="fieldErrors.name" class="text-xs text-destructive">{{ fieldErrors.name }}</span></label>
       <div class="grid gap-4 sm:grid-cols-3">
-        <label class="grid gap-1 text-sm">Taxa de inscrição (Coins)<Input v-model.number="form.entry_fee" type="number" min="0" step="1" required /><span v-if="fieldErrors.entry_fee" class="text-xs text-destructive">{{ fieldErrors.entry_fee }}</span></label>
+        <label class="grid gap-1 text-sm">Taxa de inscrição ({{ settingsStore.currencySymbol || settingsStore.currencyName || 'unidades' }})<Input v-model.number="form.entry_fee" type="number" min="0" step="1" required /><span v-if="fieldErrors.entry_fee" class="text-xs text-destructive">{{ fieldErrors.entry_fee }}</span></label>
         <label class="grid gap-1 text-sm">Máximo de participantes
           <select v-model.number="form.max_players" class="h-9 rounded-md border bg-background px-3"><option :value="4">4</option><option :value="8">8</option><option :value="16">16</option></select>
           <span v-if="fieldErrors.max_players" class="text-xs text-destructive">{{ fieldErrors.max_players }}</span>
@@ -42,10 +42,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { getErrorMessage, getFieldErrors } from '@/lib/api-errors'
 import { useAPIStore } from '@/stores/api'
+import { useSettingsStore } from '@/stores/settings'
 
 const route = useRoute()
 const router = useRouter()
 const apiStore = useAPIStore()
+const settingsStore = useSettingsStore()
 const isEdit = computed(() => Boolean(route.params.id))
 const loading = ref(false)
 const loadError = ref('')
@@ -128,4 +130,5 @@ const save = async () => {
 }
 
 onMounted(load)
+onMounted(() => settingsStore.load())
 </script>

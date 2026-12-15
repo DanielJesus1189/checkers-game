@@ -34,9 +34,11 @@ final readonly class GatewayResult
         return new self(GatewayOutcome::Unavailable, $status, [], $message);
     }
 
-    public static function ambiguous(string $message = 'A resposta do gateway é desconhecida; a transação permanece pendente.'): self
-    {
-        return new self(GatewayOutcome::Ambiguous, null, [], $message);
+    public static function ambiguous(
+        ?int $status = null,
+        string $message = 'A resposta do gateway é desconhecida; a transação permanece pendente.',
+    ): self {
+        return new self(GatewayOutcome::Ambiguous, $status, [], $message);
     }
 
     public function successful(): bool

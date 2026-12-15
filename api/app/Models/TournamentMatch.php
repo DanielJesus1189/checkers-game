@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'tournament_id',
@@ -71,8 +70,8 @@ class TournamentMatch extends Model
         return $this->hasMany(TournamentMatch::class, 'next_match_id');
     }
 
-    public function game(): HasOne
+    public function games(): HasMany
     {
-        return $this->hasOne(Game::class, 'tournament_match_id');
+        return $this->hasMany(Game::class, 'tournament_match_id')->orderByDesc('id');
     }
 }

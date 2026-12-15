@@ -22,10 +22,10 @@
         <StatCard label="Utilizadores bloqueados" :value="number(stats.users?.blocked)" />
         <StatCard label="Utilizadores ativos no período" :value="number(stats.users?.active_in_range)" />
         <StatCard label="Jogos no período" :value="number(stats.games?.total)" />
-        <StatCard label="Depósitos" :value="formatEuro(economy.deposits_eur)" :detail="formatCoins(economy.deposits_dc)" />
-        <StatCard label="Levantamentos" :value="formatEuro(economy.withdrawals_eur)" :detail="formatCoins(Math.abs(Number(economy.withdrawals_dc) || 0))" />
-        <StatCard label="Receita de comissões" :value="formatCoins(economy.platform_fee_dc)" />
-        <StatCard label="Coins em circulação" :value="formatCoins(economy.total_dc_in_circulation)" />
+        <StatCard label="Depósitos" :value="formatEuro(economy.deposits_eur)" :detail="formatCoins(economy.deposits_coins)" />
+        <StatCard label="Levantamentos" :value="formatEuro(economy.withdrawals_eur)" :detail="formatCoins(Math.abs(Number(economy.withdrawals_coins) || 0))" />
+        <StatCard label="Receita de comissões" :value="formatCoins(economy.platform_fee_coins)" />
+        <StatCard :label="`Moeda em circulação (${settingsStore.currencySymbol || settingsStore.currencyName || 'unidades'})`" :value="formatCoins(economy.total_coins_in_circulation)" />
       </div>
 
       <div class="grid gap-4">
@@ -78,6 +78,7 @@ import LoadingSkeleton from '@/components/common/LoadingSkeleton.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatEuro, formatInteger } from '@/lib/formatters'
+import { useCurrencyFormat } from '@/composables/useCurrencyFormat'
 import { gameTypeLabels, tournamentStatusLabels } from '@/lib/labels'
 import { useAdminStore } from '@/stores/admin'
 import { useSettingsStore } from '@/stores/settings'
@@ -86,6 +87,7 @@ const store = useAdminStore()
 const settingsStore = useSettingsStore()
 const route = useRoute()
 const router = useRouter()
+const { formatCoins } = useCurrencyFormat()
 const syncingUrl = ref(false)
 const asDate = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 const today = asDate(new Date())
@@ -110,7 +112,6 @@ const gameTypeRows = computed(() =>
     value,
   })),
 )
-const formatCoins = (value) => `${formatInteger(value)} ${settingsStore.currencySymbol || settingsStore.currencyName}`
 const number = (value) => formatInteger(value)
 
 const updateRange = (value) => {

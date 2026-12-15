@@ -37,6 +37,7 @@
           :match="match"
           :round-index="roundIndex"
           :match-index="matchIndex"
+          :current-user-id="currentUserId"
         />
       </section>
     </div>
@@ -53,6 +54,7 @@ import { tournamentStageLabel } from '@/lib/formatters'
 const props = defineProps({
   bracket: { type: Array, default: () => [] },
   maxPlayers: { type: [Number, String], default: 8 },
+  currentUserId: { type: [Number, String], default: null },
 })
 
 const bracketContent = ref(null)

@@ -99,3 +99,43 @@ Pré-requisitos: API (`php artisan serve`), WebSocket (`npm run dev` em
 - [ ] Guest espectador funciona; utilizador bloqueado não passa o join.
 - [ ] Jogador abre /games/:id/watch do próprio jogo e é redirecionado para /games/:id.
 - [ ] Não-jogador abre /games/:id e é redirecionado para /games/:id/watch.
+
+
+## Fase 13 - Bot (manual)
+
+- [ ] Criar jogo contra bot n?vel F?cil (brancas/pretas/aleat?rio) e confirmar que come?a logo.
+- [ ] Criar jogo contra bot n?vel Normal; confirmar que o bot responde ap?s jogada humana.
+- [ ] Quando bot tem brancas, faz a primeira jogada ap?s pequeno atraso (indicador "O bot est? a pensar...").
+- [ ] Bot faz apenas jogadas legais (inclui captura obrigat?ria/m?xima e multi-captura numa sequ?ncia).
+- [ ] Promo??o funciona normalmente quando o bot atinge a ?ltima linha.
+- [ ] Desistir termina o jogo com resultado correto.
+- [ ] Deixar o tempo humano esgotar termina com derrota por tempo; bot n?o perde por tempo.
+- [ ] Fechar tab durante jogo bot e voltar: jogo restaura (reload) enquanto servidor ativo.
+- [ ] Propor empate: bot responde (aceita s? quando pol?tica permite; caso contr?rio recusa).
+- [ ] Jogo bot p?blico aparece em Ao vivo como "Contra bot"; espectadores veem tabuleiro mas sem legalMoves.
+- [ ] Jogo bot privado n?o aparece em Ao vivo e n?o pode ser assistido por URL.
+- [ ] Hist?rico/detalhe (utilizador registado) mostra tipo "Contra bot" e oponente "Bot F?cil/Normal"; resultado correto quando bot ganha.
+- [ ] Carteira e rank n?o mudam ap?s jogo contra bot.
+- [ ] Convidado consegue jogar contra bot; jogo n?o ? persistido.
+- [ ] Layout mobile ok no tabuleiro e p?gina /games/bot.
+
+## Fase 14 — torneios (manual, pendente)
+
+Pré-requisitos adicionais: API migrada (`php artisan migrate`), quatro contas
+com saldo suficiente, um administrador e `TOURNAMENTS_REALTIME_ENABLED=true`
+apenas no ambiente de QA. A migração foi validada na base de testes; não foi
+executada na base de dados de deployment. Manter desativado em produção até
+concluir esta lista e reconciliar o livro-razão.
+
+- [ ] Criar torneio de quatro jogadores; confirmar que jogadores convidados não podem participar.
+- [ ] Entrar com quatro perfis e iniciar pelo painel admin; confirmar aviso de partida pronta sem recarregar a página.
+- [ ] Confirmar presença nos dois perfis; jogo público inicia apenas depois de a API criar e associar o UUID.
+- [ ] Abrir um terceiro browser como espectador; confirmar badge/contexto de torneio e que não recebe `legalMoves` nem dados pessoais de settlement.
+- [ ] Fazer uma jogada e terminar por desistência/captura; confirmar `game-over` pendente, depois `game-settled`, saldo/rank/prémios e avanço conforme a API.
+- [ ] Forçar empate por sequência de teste; confirmar que a API abre desforra, troca `player1/player2` e o frontend mostra cores trocadas.
+- [ ] Deixar um jogador sem confirmação; confirmar W.O. após `MATCH_CHECKIN_SECONDS`, vencedor correto e uma única alteração no quadro/razão.
+- [ ] Deixar ambos sem confirmação; confirmar desempate por seed e fallback por id, definido pelo WS, com resultado gravado apenas pela API.
+- [ ] Reiniciar o WS durante jogo/outbox pendente; confirmar recuperação de journal/outbox e ausência de match preso.
+- [ ] Iniciar e cancelar torneios pelo admin enquanto WS corre; confirmar feed `tournament-events`, notificação e atualização do bracket.
+- [ ] Repetir walkover e finish; confirmar idempotência, sem duplicação de transações ou prémios.
+- [ ] Abrir relatório de reconciliação do ledger admin e confirmar saldos/transações do torneio.

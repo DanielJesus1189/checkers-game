@@ -38,10 +38,9 @@ export const journalEntries = () => structuredClone(entries)
 
 export const addJournalEntry = async (entry) => {
     const record = {
+        ...entry,
         id: entry.id ?? entry.gameId,
         gameId: entry.gameId,
-        players: entry.players,
-        entryFee: entry.entryFee ?? 0,
         startedAt: entry.startedAt ?? new Date().toISOString(),
     }
     entries = entries.filter((existing) => existing.gameId !== record.gameId)

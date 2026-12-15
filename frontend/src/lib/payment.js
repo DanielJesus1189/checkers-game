@@ -9,10 +9,10 @@ export const paymentRules = {
   PAYPAL: {
     regex: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
     placeholder: 'nome@exemplo.com',
-    hint: 'Um endereço de email válido',
+    hint: 'Um endereço de e-mail válido',
   },
   IBAN: {
-    regex: /^[A-Z]{2}\d{23}$/,
+    regex: /^[A-Za-z]{2}\d{23}$/,
     placeholder: 'PT50123456781234567812349',
     hint: '2 letras maiúsculas seguidas de 23 dígitos',
   },

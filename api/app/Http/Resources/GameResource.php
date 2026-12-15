@@ -56,6 +56,10 @@ class GameResource extends JsonResource
             ],
             'your_result' => $this->when($participates && $game->status === GameStatus::Ended, function () use ($game, $viewer): string {
                 if ($game->winner_id === null) {
+                    if ($game->type === GameType::Bot) {
+                        return $game->end_reason?->isDraw() ? 'draw' : 'lost';
+                    }
+
                     return 'draw';
                 }
 

@@ -1,6 +1,6 @@
 ---
 name: checkers-payment-gateway
-description: "Integração com o gateway de pagamentos simulado (https://dad-payments-api.vercel.app) do projeto Checkers: endpoints, payload, regras de validação por tipo (MBWAY, PAYPAL, IBAN, MB, VISA), regras de simulação de erro, limites, e comissão de 10 %. Usar sempre que o trabalho envolver depósitos, levantamentos, referências de pagamento, carteira ou tratamento de erros 422 do gateway. Payment gateway integration (Annex A)."
+description: "Integração com o gateway simulado do Checkers: depósitos, levantamentos, referências MBWAY/PAYPAL/IBAN/MB/VISA, limites, idempotência e reconciliação manual. Comissão inicial 10 %, configurável nas definições."
 ---
 
 # Gateway de pagamentos (Anexo A)
@@ -37,19 +37,21 @@ os testes com `Http::fake` cobrem os fluxos esperados.
 Referências inválidas (conta inexistente): MBWAY começa por `90`; PAYPAL email começa por `xx`; IBAN começa por `XX`; MB entidade começa por `9`; VISA começa por `40`.
 Fundos insuficientes (débitos acima do limite falham): MBWAY 5 €, PAYPAL 10 €, IBAN 50 €, MB 20 €, VISA 30 €.
 
-## Comissão (decisão implementada na Fase 2)
-A plataforma retém **10 % fixos** em depósitos e levantamentos. Com `exchange_rate = 10` Coins/€:
+## Comissão
+A comissão predefinida é **10 %** (`fee_percent`) e é configurável pelo administrador entre 0 e 99 %. Com `exchange_rate = 10` unidades/€ e a predefinição atual:
 
-- Depósito de `value €`: bruto = `value × exchange_rate`; crédito = `floor(bruto × 90 / 100)`; comissão = `bruto − crédito`. Exemplo: `10 €` → `90 Coins` creditados e `10 Coins` de comissão.
-- Levantamento de `value €`: bruto = `value × exchange_rate`; débito = `ceil(bruto × 100 / 90)`; comissão = `débito − bruto`. Exemplos: `9 €` → `100 Coins` debitados (`10 Coins` comissão); `1 €` → `12 Coins` (`2 Coins` comissão).
+- Depósito de `value €`: bruto = `value × exchange_rate`; crédito = `floor(bruto × (100 − fee_percent) / 100)`; comissão = `bruto − crédito`. Exemplo: `10 €` → `90` creditados e `10` de comissão.
+- Levantamento de `value €`: bruto = `value × exchange_rate`; débito = `ceil(bruto × 100 / (100 − fee_percent))`; comissão = `débito − bruto`. Exemplos com 10 %: `9 €` → `100` debitados (`10` de comissão); `1 €` → `12` (`2` de comissão).
 - O gateway recebe sempre `{type, reference, value}` com o `value` em euros indicado pelo jogador; a comissão é aplicada apenas na carteira e no livro-razão.
 
 ## Implementação / boas práticas
 - Transação interna criada com estado `pending`; só passa a `completed` com `201` do gateway.
 - Depósito: o crédito só entra no saldo após `201`; falha conhecida fica `failed` sem alterar o saldo.
 - Levantamento: verificar saldo e debitar atomicamente antes do gateway; falha conhecida cria uma transação `reversal` com comissão `0`.
-- Mapear `422` do gateway para `errors` da API (`422`); outros códigos e timeouts devolvem `503` ao cliente.
-- Timeout não tem reenvio automático: a transação fica `pending` com `failure_reason` para reconciliação manual.
+- Mapear `422` do gateway para `errors` da API (`422`); outros resultados devolvem `503` ao cliente.
+- `5xx`, `408`, outras respostas `2xx` e falhas de ligação são ambíguas: não repetir nem reverter; manter `pending` com `failure_reason` e `error_code=payment_outcome_unknown`.
+- `4xx` definitivo não-`422` fica `failed`; reverter levantamentos e devolver `error_code=gateway_unavailable`.
+- O administrador deteta pendentes pelo filtro `status=pending` no livro-razão. Após verificar o resultado no gateway, usar `php artisan payments:reconcile {transactionId} {completed|failed} --reason=...`. O comando é manual e nunca chama o gateway.
 - Usar `Idempotency-Key` (ou campo `idempotency_key`) guardada por utilizador; repetir a chave devolve a transação original.
 - Limites API: depósito `10/min`, levantamento `5/min`, por utilizador.
 - Testar com os exemplos de simulação acima (um teste por tipo e por limite) com `Http::fake`.

@@ -11,7 +11,7 @@ use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
 
-it('credits ninety DC for a ten euro deposit and records the fee', function () {
+it('credits ninety currency units for a ten euro deposit and records the fee', function () {
     Http::preventStrayRequests();
     Http::fake([
         'https://dad-payments-api.vercel.app/api/payments' => Http::response([], 201),
@@ -87,6 +87,24 @@ it('sends the expected payload for each payment type', function (PaymentType $ty
     'VISA' => [PaymentType::Visa, '4111111111111111'],
 ]);
 
+it('normalizes IBAN letter case before forwarding the reference', function () {
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://dad-payments-api.vercel.app/api/payments' => Http::response([], 201),
+    ]);
+
+    $user = User::factory()->create();
+    Sanctum::actingAs($user);
+
+    $this->postJson('/api/wallet/deposit', [
+        'type' => 'IBAN',
+        'reference' => 'pt50123456781234567812349',
+        'value' => 3,
+    ])->assertCreated();
+
+    Http::assertSent(fn (HttpClientRequest $request): bool => $request->data()['reference'] === 'PT50123456781234567812349');
+});
+
 it('rejects invalid payment details without calling the gateway', function (array $invalidValues, string $field) {
     Http::preventStrayRequests();
     Http::fake([]);
@@ -151,7 +169,7 @@ it('returns 422 with a generic message and does not credit the wallet when gatew
     expect(Wallet::query()->where('user_id', $user->id)->value('balance'))->toBe(0);
 });
 
-it('returns 503 and marks the deposit failed when the gateway returns 500', function () {
+it('returns 503 and keeps the deposit pending when the gateway returns an ambiguous server error', function () {
     Http::preventStrayRequests();
     Http::fake([
         'https://dad-payments-api.vercel.app/api/payments' => Http::response([], 500),
@@ -166,11 +184,12 @@ it('returns 503 and marks the deposit failed when the gateway returns 500', func
         'value' => 10,
     ])
         ->assertServiceUnavailable()
-        ->assertJsonPath('message', 'O serviço de pagamentos está indisponível; a transação de depósito 1 não foi creditada.');
+        ->assertJsonPath('error_code', 'payment_outcome_unknown')
+        ->assertJsonPath('transaction_id', 1);
 
     $this->assertDatabaseHas('transactions', [
         'user_id' => $user->id,
-        'status' => 'failed',
+        'status' => 'pending',
         'amount' => 90,
         'balance_after' => 0,
     ]);
@@ -231,6 +250,58 @@ it('replays an idempotent deposit without calling the gateway twice', function (
     Http::assertSentCount(1);
 });
 
+it('reuses an ambiguous pending deposit key without calling the gateway again', function () {
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://dad-payments-api.vercel.app/api/payments' => Http::failedConnection(),
+    ]);
+
+    $user = User::factory()->create();
+    Sanctum::actingAs($user);
+    $payload = [
+        'type' => 'MBWAY',
+        'reference' => '915785345',
+        'value' => 10,
+    ];
+
+    $this->withHeader('Idempotency-Key', 'deposit-pending')->postJson('/api/wallet/deposit', $payload)
+        ->assertServiceUnavailable()
+        ->assertJsonPath('error_code', 'payment_outcome_unknown');
+    $retry = $this->withHeader('Idempotency-Key', 'deposit-pending')->postJson('/api/wallet/deposit', $payload);
+
+    $retry->assertOk()->assertJsonPath('data.status', 'pending');
+    $this->withHeader('Idempotency-Key', 'deposit-new-attempt')->postJson('/api/wallet/deposit', $payload)
+        ->assertServiceUnavailable()
+        ->assertJsonPath('error_code', 'payment_outcome_unknown');
+    Http::assertSentCount(1);
+    expect($user->transactions()->count())->toBe(1)
+        ->and(Wallet::query()->where('user_id', $user->id)->value('balance'))->toBe(0);
+});
+
+it('rejects changed payment details when an idempotency key is reused', function () {
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://dad-payments-api.vercel.app/api/payments' => Http::response([], 201),
+    ]);
+
+    $user = User::factory()->create();
+    Sanctum::actingAs($user);
+    $this->withHeader('Idempotency-Key', 'deposit-same-key')->postJson('/api/wallet/deposit', [
+        'type' => 'MBWAY',
+        'reference' => '915785345',
+        'value' => 10,
+    ])->assertCreated();
+
+    $this->withHeader('Idempotency-Key', 'deposit-same-key')->postJson('/api/wallet/deposit', [
+        'type' => 'MBWAY',
+        'reference' => '915785345',
+        'value' => 11,
+    ])->assertUnprocessable()->assertJsonValidationErrors('idempotency_key');
+
+    Http::assertSentCount(1);
+    expect($user->transactions()->count())->toBe(1);
+});
+
 it('uses the configured exchange rate for deposits', function () {
     Http::preventStrayRequests();
     Http::fake([
@@ -251,6 +322,36 @@ it('uses the configured exchange rate for deposits', function () {
         ->assertJsonPath('data.amount', 180)
         ->assertJsonPath('data.fee', 20)
         ->assertJsonPath('balance', 180);
+});
+
+it('applies a configurable zero fee to deposits and withdrawals', function () {
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://dad-payments-api.vercel.app/api/payments' => Http::response([], 201),
+        'https://dad-payments-api.vercel.app/api/withdraws' => Http::response([], 201),
+    ]);
+    app(SettingsService::class)->put('fee_percent', '0', 'integer');
+
+    $user = User::factory()->create();
+    Sanctum::actingAs($user);
+
+    $this->postJson('/api/wallet/deposit', [
+        'type' => 'MBWAY',
+        'reference' => '915785345',
+        'value' => 10,
+    ])->assertCreated()
+        ->assertJsonPath('data.amount', 100)
+        ->assertJsonPath('data.fee', 0)
+        ->assertJsonPath('balance', 100);
+
+    $this->postJson('/api/wallet/withdraw', [
+        'type' => 'MB',
+        'reference' => '45634-123456789',
+        'value' => 10,
+    ])->assertCreated()
+        ->assertJsonPath('data.amount', -100)
+        ->assertJsonPath('data.fee', 0)
+        ->assertJsonPath('balance', 0);
 });
 
 it('returns 429 after ten deposit attempts for the same user', function () {

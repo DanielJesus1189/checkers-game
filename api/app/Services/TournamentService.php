@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Models\Tournament;
+use App\Models\TournamentEvent;
 use App\Models\TournamentMatch;
 use App\Models\TournamentPlayer;
+use App\Models\Transaction;
 use App\Models\User;
 use App\TournamentMatchStatus;
 use App\TournamentStatus;
@@ -12,7 +14,9 @@ use App\TransactionType;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 final class TournamentService
 {
@@ -91,11 +95,13 @@ final class TournamentService
 
         if ($tournament->entry_fee > 0 && $this->wallets->balanceFor($user) < $tournament->entry_fee) {
             throw ValidationException::withMessages([
-                'balance' => 'Insufficient balance to pay the entry fee.',
+                'balance' => 'O saldo da carteira é insuficiente para pagar a inscrição.',
             ]);
         }
 
-        return DB::transaction(function () use ($tournament, $user): array {
+        $registrationKey = (string) Str::uuid();
+
+        return DB::transaction(function () use ($tournament, $user, $registrationKey): array {
             // Recheck under transaction
             $t = Tournament::query()->where('id', $tournament->id)->lockForUpdate()->firstOrFail();
 
@@ -121,7 +127,7 @@ final class TournamentService
             }
 
             if ($t->entry_fee > 0) {
-                $this->wallets->debitForTournament($user, $t->entry_fee, $t);
+                $this->wallets->debitForTournament($user, $t->entry_fee, $t, $registrationKey);
             }
 
             $seed = $count + 1; // temporary seed; will be set properly on start by rank
@@ -163,12 +169,10 @@ final class TournamentService
                 $this->abort(404, 'Não está inscrito neste torneio.');
             }
 
-            if ($t->entry_fee > 0) {
-                $this->wallets->creditForTournament($user, $t->entry_fee, TransactionType::TournamentRefund, $t, 'tournament-refund');
-            }
+            $refundAmount = $this->refundEntry($t, $user);
 
             $tp->delete();
-            $t->decrement('pool', $t->entry_fee);
+            $t->decrement('pool', $refundAmount);
 
             return [
                 'tournament' => $t->fresh(['players.user']),
@@ -212,6 +216,8 @@ final class TournamentService
                 'status' => TournamentStatus::InProgress,
             ]);
 
+            $this->recordEvent($t, 'started');
+
             return $t->fresh(['players.user', 'matches']);
         }, 3);
     }
@@ -231,9 +237,7 @@ final class TournamentService
                 ->get();
 
             foreach ($players as $tp) {
-                if ($t->entry_fee > 0) {
-                    $this->wallets->creditForTournament($tp->user, $t->entry_fee, TransactionType::TournamentRefund, $t, 'tournament-refund-cancel');
-                }
+                $this->refundEntry($t, $tp->user);
             }
 
             $t->update([
@@ -241,8 +245,68 @@ final class TournamentService
                 'pool' => 0,
             ]);
 
+            $this->recordEvent($t, 'cancelled');
+
             return $t->fresh();
         }, 3);
+    }
+
+    /**
+     * Gravar um evento leve na mesma transação da mudança de estado.
+     * O WebSocket mantém o cursor (`after_id`) e não precisa de apagar eventos antigos.
+     */
+    private function recordEvent(Tournament $tournament, string $type): TournamentEvent
+    {
+        return TournamentEvent::create([
+            'tournament_id' => $tournament->id,
+            'type' => $type,
+            'payload' => [
+                'tournament_id' => $tournament->id,
+                'name' => $tournament->name,
+                'status' => $tournament->status->value,
+                'timestamp' => now()->toIso8601String(),
+            ],
+            'created_at' => now(),
+        ]);
+    }
+
+    private function refundEntry(Tournament $tournament, User $user): int
+    {
+        $entry = Transaction::query()
+            ->where('user_id', $user->id)
+            ->where('tournament_id', $tournament->id)
+            ->where('type', TransactionType::TournamentEntry)
+            ->where('status', 'completed')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($entry === null) {
+            return 0;
+        }
+
+        $alreadyRefunded = Transaction::query()
+            ->where('user_id', $user->id)
+            ->where('tournament_id', $tournament->id)
+            ->where('type', TransactionType::TournamentRefund)
+            ->where('id', '>', $entry->id)
+            ->exists();
+
+        if ($alreadyRefunded) {
+            throw new InvalidArgumentException('A transação desta inscrição já foi reembolsada.');
+        }
+
+        $refundAmount = abs((int) $entry->amount);
+        if ($refundAmount > 0) {
+            $this->wallets->creditForTournament(
+                $user,
+                $refundAmount,
+                TransactionType::TournamentRefund,
+                $tournament,
+                'tournament-refund-entry-'.$entry->id,
+            );
+        }
+
+        return $refundAmount;
     }
 
     /**

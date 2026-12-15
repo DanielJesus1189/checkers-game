@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\GatewayValidationException;
 use App\Exceptions\PaymentUnavailableException;
 use App\Http\Middleware\EnsureServiceToken;
 use App\Http\Middleware\EnsureUserHasRole;
@@ -63,8 +64,22 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return response()->json([
                 'message' => $exception->getMessage(),
+                'error_code' => $exception->errorCode,
+                ...($exception->transaction === null ? [] : ['transaction_id' => $exception->transaction->id]),
                 'errors' => (object) [],
             ], 503);
+        });
+
+        $exceptions->render(function (GatewayValidationException $exception, Request $request): ?JsonResponse {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            return response()->json([
+                'message' => $exception->getMessage(),
+                'error_code' => 'gateway_rejected',
+                'errors' => $exception->errors,
+            ], 422);
         });
 
         $exceptions->render(function (HttpExceptionInterface $exception, Request $request): ?JsonResponse {

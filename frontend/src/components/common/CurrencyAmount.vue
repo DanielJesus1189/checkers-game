@@ -20,8 +20,9 @@ const props = defineProps({
 const { formatInteger } = useCurrencyFormat()
 const settingsStore = useSettingsStore()
 const coinLabel = computed(() => {
-  const abs = Math.abs(Number(props.amount) || 0)
-  if (abs === 1) return 'Coin'
-  return settingsStore.currencySymbol || settingsStore.currencyName || 'Coins'
+  const amount = Math.abs(Number(props.amount) || 0)
+  const name = settingsStore.currencyName
+  if (amount === 1 && name) return name.endsWith('s') ? name.slice(0, -1) : name
+  return settingsStore.currencySymbol || name || 'unidades'
 })
 </script>

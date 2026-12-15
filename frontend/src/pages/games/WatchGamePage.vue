@@ -12,9 +12,14 @@
     <div class="flex flex-wrap gap-2 text-sm">
       <Badge variant="secondary">{{ spectatorLabels.watching }}</Badge>
       <Badge v-if="snapshot?.type === 'ranked'" variant="outline">Competitivo</Badge>
+      <Badge v-if="snapshot?.type === 'tournament'" variant="outline">Torneio</Badge>
+      <Badge v-if="snapshot?.tournament?.roundLabel" variant="outline">{{ snapshot.tournament.roundLabel }}</Badge>
       <Badge variant="outline">{{ spectatorLabels.count(spectatorCount) }}</Badge>
       <span class="self-center text-muted-foreground">Está a assistir em modo só de leitura.</span>
     </div>
+    <p v-if="snapshot?.tournament?.name" class="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
+      {{ snapshot.tournament.name }}<span v-if="snapshot.tournament.rematch"> · Desforra com as cores trocadas</span>
+    </p>
 
     <p
       v-if="notice"

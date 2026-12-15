@@ -35,7 +35,15 @@ jogos continuam registadas, mas devolvem `403`: só o WebSocket escreve jogos.
 Depósitos e levantamentos aceitam `type`, `reference`, `value` e a chave de
 idempotência opcional via campo `idempotency_key` ou cabeçalho
 `Idempotency-Key`. Erros do gateway: `422` validação, `503` indisponibilidade
-ou resultado ambíguo (transação `pending`, sem reenvio automático).
+conhecida ou resultado ambíguo (`error_code: payment_outcome_unknown`,
+transação `pending`, sem reenvio automático). A mesma chave com payload
+diferente devolve `422`; um retry de resultado ambíguo devolve o estado pendente
+sem chamar novamente o gateway.
+
+O livro-razão admin filtra e exporta as colunas `amount`, `fee` e `euro_value`.
+Pagamentos pendentes aparecem na reconciliação; após confirmação manual no
+gateway, o operador pode executar `php artisan payments:reconcile` para
+concluir o depósito/levantamento ou reverter o débito.
 
 ## Fase 3 - jogos e histórico
 
@@ -55,7 +63,16 @@ ou resultado ambíguo (transação `pending`, sem reenvio automático).
 As rotas internas nunca aceitam apenas um token de jogador. O contrato
 completo, payloads e exemplos estão em `docs/contrato-api.md`.
 
-## Fases futuras
+## Fase 14 - torneios em tempo real
 
-- torneios e bracket
-- administração de configurações e ledger
+- `GET /api/internal/tournament-events?after_id={id}` (service token; feed append-only de eventos `started` e `cancelled`, até 100 por página)
+- `GET /api/internal/tournaments/{tournament}/next-matches` (metadata, participantes, seeds, estado de desforra e UUID do jogo ativo)
+- `POST /api/internal/tournaments/{tournament}/matches/{match}/game` (associa, de forma idempotente, um jogo `T` público e em curso)
+- `POST /api/internal/tournaments/{tournament}/matches/{match}/walkover` (aplica avanço e prémio dentro de transação; retry sem duplicar efeitos)
+- `POST /api/internal/games/{uuid}/finish` inclui settlement do bracket, prémios, rank e saldo; a API mantém a autoridade financeira e do torneio.
+
+O contrato completo está em `docs/contrato-api.md`. O feed exige `X-Service-Token`; o coordenador mantém cursor persistente e reconcilia por polling. Falhas definitivas de finish são encaminhadas para dead-letter, não tratadas como settlement concluído.
+
+## Fase 15 e entrega
+
+- deploy, dados de demonstração, relatório e apresentação

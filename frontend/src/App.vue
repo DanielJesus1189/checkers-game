@@ -7,12 +7,13 @@
         <NavigationMenuItem><NavigationMenuLink as-child><RouterLink :to="{ name: 'leaderboard' }">Classificação</RouterLink></NavigationMenuLink></NavigationMenuItem>
         <NavigationMenuItem><NavigationMenuLink as-child><RouterLink :to="{ name: 'tournaments' }">Torneios</RouterLink></NavigationMenuLink></NavigationMenuItem>
         <NavigationMenuItem><NavigationMenuLink as-child><RouterLink :to="{ name: 'game-lobby' }">Jogar</RouterLink></NavigationMenuLink></NavigationMenuItem>
+        <NavigationMenuItem><NavigationMenuLink as-child><RouterLink :to="{ name: 'bot-game' }">Contra bot</RouterLink></NavigationMenuLink></NavigationMenuItem>
         <NavigationMenuItem><NavigationMenuLink as-child><RouterLink :to="{ name: 'live-games' }">Ao vivo</RouterLink></NavigationMenuLink></NavigationMenuItem>
         <NavigationMenuItem><NavigationMenuLink as-child><RouterLink :to="{ name: 'ranked-queue' }">Competitivo</RouterLink></NavigationMenuLink></NavigationMenuItem>
         <NavigationMenuItem v-if="socketStore.activeGameId"><NavigationMenuLink as-child><RouterLink :to="{ name: 'live-game', params: { id: socketStore.activeGameId } }" class="font-medium text-amber-700">Jogo em curso</RouterLink></NavigationMenuLink></NavigationMenuItem>
         <NavigationMenuItem v-if="authStore.isLoggedIn"><NavigationMenuLink as-child><RouterLink :to="{ name: 'history' }">Histórico</RouterLink></NavigationMenuLink></NavigationMenuItem>
         <NavigationMenuItem v-if="authStore.isAdmin"><NavigationMenuLink as-child><RouterLink :to="{ name: 'admin-dashboard' }">Administração</RouterLink></NavigationMenuLink></NavigationMenuItem>
-        <NavigationMenuItem v-if="authStore.isLoggedIn"><NavigationMenuLink as-child><RouterLink :to="{ name: 'wallet' }">Carteira <span v-if="authStore.currentUser" class="ml-1 text-xs text-muted-foreground">({{ Number(authStore.currentUser.balance ?? 0) }} {{ settingsStore.currencySymbol }})</span></RouterLink></NavigationMenuLink></NavigationMenuItem>
+        <NavigationMenuItem v-if="authStore.isLoggedIn"><NavigationMenuLink as-child><RouterLink :to="{ name: 'wallet' }">Carteira <CurrencyAmount v-if="authStore.currentUser" :amount="authStore.currentUser.balance ?? 0" class="ml-1 text-xs text-muted-foreground" /></RouterLink></NavigationMenuLink></NavigationMenuItem>
         <NavigationMenuItem v-if="!authStore.isLoggedIn"><NavigationMenuLink as-child><RouterLink :to="{ name: 'login' }">Iniciar sessão</RouterLink></NavigationMenuLink></NavigationMenuItem>
         <NavigationMenuItem v-if="!authStore.isLoggedIn"><NavigationMenuLink as-child><RouterLink :to="{ name: 'register' }">Registar</RouterLink></NavigationMenuLink></NavigationMenuItem>
         <NavigationMenuItem v-else>
@@ -28,12 +29,15 @@
       </NavigationMenuList>
     </NavigationMenu>
   </nav>
-  <main class="mx-auto max-w-6xl px-5 pb-10"><RouterView /></main>
+  <main class="mx-auto max-w-6xl px-5 pb-10"><TournamentMatchBanner v-if="authStore.isLoggedIn" />
+      <RouterView /></main>
 </template>
 <script setup>
 import { onMounted } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
+import TournamentMatchBanner from '@/components/common/TournamentMatchBanner.vue'
+import CurrencyAmount from '@/components/common/CurrencyAmount.vue'
 import 'vue-sonner/style.css'
 import { NavigationMenu, NavigationMenuContent, NavigationMenuItem, NavigationMenuLink, NavigationMenuList, NavigationMenuTrigger } from '@/components/ui/navigation-menu'
 import { Toaster } from '@/components/ui/sonner'
@@ -62,6 +66,7 @@ onMounted(() => {
   socketStore.handleConnection()
   socketStore.handleErrorMessages()
   socketStore.handleRanked()
+  socketStore.handleTournaments()
   socketStore.emitJoin()
 })
 </script>

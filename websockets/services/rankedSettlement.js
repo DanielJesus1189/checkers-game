@@ -75,6 +75,26 @@ export const recoverRankedJournal = async () => {
     await initJournal()
     const interrupted = journalEntries()
     for (const item of interrupted) {
+        if (item.type === 'tournament') {
+            await enqueueOutbox({
+                type: 'tournament_finish',
+                gameId: item.gameId,
+                payload: {
+                    winner_id: null,
+                    end_reason: 'draw_agreed',
+                    moves: [],
+                    player1_moves: 0,
+                    player2_moves: 0,
+                    ended_at: new Date().toISOString(),
+                },
+                tournamentId: item.tournamentId ?? null,
+                matchId: item.matchId ?? null,
+                players: item.players ?? null,
+                reason: 'server_restart',
+            })
+            await removeJournalEntry(item.gameId)
+            continue
+        }
         await enqueueOutbox({
             type: 'cancel',
             gameId: item.gameId,
@@ -88,7 +108,7 @@ export const recoverRankedJournal = async () => {
     }
     if (interrupted.length > 0) {
         console.warn(
-            `[Ranked] Recovered ${interrupted.length} interrupted game(s) from the journal; refunds queued.`,
+            `[Ranked/Tournament] Recovered ${interrupted.length} interrupted game(s) from the journal; refunds/finishes queued.`,
         )
     }
     return interrupted.length
@@ -184,11 +204,53 @@ const emitToPlayers = (io, entry, data) => {
     }
 }
 
+export const emitWalletUpdates = (io, players, balances) => {
+    if (!Array.isArray(balances)) return
+    const balancesByUser = new Map(balances.map((item) => [toId(item?.user_id), Number(item?.balance)]))
+
+    for (const color of ['white', 'black']) {
+        const player = players?.[color]
+        const balance = balancesByUser.get(toId(player?.id))
+        if (!player?.identityKey || !Number.isFinite(balance)) continue
+
+        for (const socketId of socketsFor(player.identityKey)) {
+            const socket = io?.sockets?.sockets?.get(socketId)
+            socket?.emit('wallet-updated', { balance })
+        }
+    }
+}
+
 /**
  * Processor for the durable outbox. Must never throw for a definitive success
  * or a no-op (404/409 on cancel); anything else is retried with backoff.
  */
 export const processRankedOutboxEntry = async (io, entry) => {
+    if (entry.type === 'tournament_finish') {
+        const { processTournamentFinish } = await import('./tournamentSettlement.js')
+        return processTournamentFinish(io, entry)
+    }
+
+    if (entry.type === 'tournament_walkover') {
+        const { reportWalkover } = await import('./tournaments.js')
+        const { emitTournamentOutcome } = await import('./tournamentSettlement.js')
+        const res = await reportWalkover(entry.tournamentId, entry.matchId, entry.winnerId)
+        if (!res.ok) {
+            const err = new Error(`walkover_failed_${res.status}`)
+            err.status = res.status
+            err.data = res.data
+            throw err
+        }
+        const settlement = res.data?.data?.settlement ?? res.data?.settlement ?? {}
+        emitTournamentOutcome(io, {
+            tournamentId: entry.tournamentId,
+            players: entry.players ?? null,
+            settlement,
+        })
+        const { notifyTournamentWalkoverApplied } = await import('../events/tournament.js')
+        await notifyTournamentWalkoverApplied(io, entry.tournamentId)
+        return { ok: true }
+    }
+
     if (entry.type === 'finish') {
         try {
             const body = await finishGameRecord(entry.gameId, entry.payload)
@@ -217,7 +279,8 @@ export const processRankedOutboxEntry = async (io, entry) => {
 
     if (entry.type === 'cancel') {
         try {
-            await cancelGameRecord(entry.gameId)
+            const body = await cancelGameRecord(entry.gameId)
+            emitWalletUpdates(io, entry.players, body?.settlement?.balances)
         } catch (error) {
             // Nothing was charged if the game does not exist; an ended game is
             // already settled and must not be refunded again.

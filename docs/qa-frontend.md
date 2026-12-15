@@ -28,11 +28,12 @@ dados completos em `README.md`.
 
 ## Carteira
 
-- [ ] Abrir `/wallet` e confirmar saldo, moeda `Coins`, taxa de câmbio e equivalente em euros.
+- [ ] Abrir `/wallet` e confirmar saldo, nome/símbolo carregado das definições, taxa de câmbio e equivalente em euros.
 - [ ] Confirmar que filtros vazios carregam o histórico paginado.
 - [ ] Confirmar os estados de carregamento, vazio e erro, incluindo a opção de tentar novamente.
 - [ ] Filtrar por tipo, estado e intervalo de datas.
 - [ ] Confirmar que datas inválidas são rejeitadas.
+- [ ] Confirmar que montantes, comissão, método, estado, saldo após e referência mascarada aparecem no histórico.
 - [ ] Confirmar a apresentação em tabela no computador e em cartões no telemóvel.
 
 ## Depósito
@@ -45,10 +46,12 @@ dados completos em `README.md`.
 - [ ] Para cada tipo, testar uma referência inválida e confirmar o erro antes de chamar a API.
 - [ ] Confirmar a pré-visualização de 10 €: 100 Coins brutos, 90 Coins creditados e 10 Coins de comissão.
 - [ ] Confirmar a pré-visualização de 1 €: 10 Coins brutos, 9 Coins creditados e 1 Coin de comissão.
+- [ ] Testar valores 0, 100 e 3,5 €; confirmar que são bloqueados antes de chamar a API.
 - [ ] Testar as referências rejeitadas pela simulação do gateway: MB WAY `901234567`, PayPal `xx@example.com`, IBAN `XX12345678901234567890123`, Multibanco `92345-123456789` e Visa `4012345678901234`.
+- [ ] Testar cada limite de depósito (MB WAY 5 €, PayPal 10 €, IBAN 50 €, Multibanco 20 €, Visa 30 €) no limite e um euro acima.
 - [ ] Confirmar uma resposta `422` legível e que o saldo não é alterado indevidamente.
-- [ ] Confirmar o estado `503` ou de ligação indisponível e a possibilidade de tentar novamente.
-- [ ] Confirmar que uma repetição após falha de rede conserva a chave de idempotência.
+- [ ] Confirmar o erro `503` e a mensagem correta para falha conhecida ou resultado pendente.
+- [ ] Simular timeout/erro `5xx`; confirmar estado pendente, mesma chave ao repetir e que o gateway não é chamado novamente.
 - [ ] Confirmar que o botão fica desativado enquanto o pedido está em curso.
 - [ ] Confirmar que aparece um diálogo de confirmação antes do envio.
 
@@ -57,9 +60,11 @@ dados completos em `README.md`.
 - [ ] Testar as cinco referências válidas com um valor de 9 €.
 - [ ] Confirmar a pré-visualização de 9 €: 90 Coins brutos, 100 Coins debitados e 10 Coins de comissão.
 - [ ] Confirmar a pré-visualização de 1 €: 10 Coins brutos, 12 Coins debitados e 2 Coins de comissão.
+- [ ] Testar cada limite de levantamento (MB WAY 5 €, PayPal 10 €, IBAN 50 €, Multibanco 20 €, Visa 30 €) no limite e um euro acima.
 - [ ] Confirmar que saldo insuficiente produz `422` com `errors.balance`.
 - [ ] Confirmar que uma reversão fica visível e que o saldo é reposto após uma falha conhecida.
 - [ ] Confirmar que uma referência inválida é rejeitada antes do pedido.
+- [ ] Simular timeout/erro `5xx`; confirmar que o débito fica pendente e reservado, sem reversão automática.
 - [ ] Confirmar o limite de cinco levantamentos por minuto e a resposta `429`.
 
 ## Responsividade
@@ -179,17 +184,19 @@ administrador aberta ao terminar os testes.
   resumo antigo → novo, diálogo de confirmação e opção para descartar.
 - [ ] Depois de guardar definições, confirmar que nome/símbolo da moeda, câmbio
   e taxa competitiva atualizam nas páginas que os usam; confirmar que a comissão
-  fixa é apenas de leitura.
+  é editável entre 0 e 99 % e afeta apenas operações futuras.
 
 ### Livro-razão e auditoria
 
 - [ ] Filtrar o livro-razão por tipo, estado, utilizador, jogo, torneio,
   intervalo de datas e montante; confirmar totais e paginação.
-- [ ] Exportar CSV com filtros e abrir no Excel; confirmar acentos e período no
-  nome. A API atual exporta todas as linhas e ignora os filtros.
+- [ ] Exportar CSV com filtros e confirmar que só as linhas correspondentes são
+  incluídas; verificar acentos, montantes e referências mascaradas.
 - [ ] Executar reconciliação com dados coerentes e confirmar estado OK e hora da
   verificação; testar também uma inconsistência preparada em ambiente de teste
   e confirmar ligação ao utilizador.
+- [ ] Confirmar que pagamentos pendentes aparecem como requerendo revisão; só
+  depois de verificar o gateway, reconciliar com `php artisan payments:reconcile`.
 - [ ] Abrir o detalhe de uma transação e seguir ligações para utilizador, jogo
   ou torneio; confirmar que as referências de pagamento aparecem mascaradas.
 - [ ] Confirmar que o registo de auditoria mostra ações de utilizadores e
@@ -205,8 +212,7 @@ administrador aberta ao terminar os testes.
   navegação por teclado, foco visível e estados de carregamento.
 
 **Limitações conhecidas da API (não corrigidas nesta fase):** o endpoint de
-estatísticas não fornece séries diárias nem detalhes de torneios; a exportação
-CSV ignora os filtros; a criação administrativa de utilizadores não aceita
+estatísticas não fornece séries diárias nem detalhes de torneios; a criação administrativa de utilizadores não aceita
 `role`; a API de torneios não regista ações administrativas em `admin_logs` e
 o significado das percentagens do esquema de prémios diverge entre validação e
 pagamento. A reconciliação não inclui timestamp no payload e o detalhe do

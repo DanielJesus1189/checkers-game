@@ -52,6 +52,36 @@ Adicionar comentários explicativos aos valores enum.
 - Finalizar o mesmo jogo duas vezes não duplica efeitos.
 - Endpoints internos usam `X-Service-Token` e são idempotentes.
 
+## Carteira e pagamentos (Fases 2/6)
+
+- Apenas `WalletService` altera saldos em runtime; cada alteração escreve uma
+  transação com `balance_after` na mesma transação de base de dados.
+- Débitos usam atualização condicional `balance >= amount`; não depender apenas
+  de `lockForUpdate()` em SQLite.
+- `PaymentGatewayService` envia euros e só `201` conclui uma operação. Nunca
+  repetir automaticamente pedidos de pagamento.
+- Respostas ambíguas deixam a transação `pending`; o livro-razão admin deve
+  detetá-las e `payments:reconcile` só pode resolver após confirmação manual
+  junto do gateway.
+- Depósito/levantamento repetidos com a mesma chave e payload devolvem a
+  transação original; payload diferente com a mesma chave é conflito.
+- Ledger e estatísticas usam as colunas reais `amount`, `fee` e `euro_value`,
+  não aliases legados.
+
+## Torneios em tempo real (Fase 14)
+
+- `GET /api/internal/tournaments/{id}/next-matches` devolve metadata do torneio,
+  jogadores (rank/seed) e partidas `ready`/`in_progress`, incluindo rematch e
+  `game_uuid`.
+- `POST /api/internal/tournaments/{id}/matches/{match}/game` associa apenas
+  jogos `T` públicos, em curso e com participantes/cores correspondentes.
+- `POST /api/internal/tournaments/{id}/matches/{match}/walkover` executa o
+  avanço, prémio e eliminação na mesma transação; retries não duplicam efeitos.
+- `GET /api/internal/tournament-events?after_id={id}` é um feed interno
+  append-only de alterações administrativas (`started`, `cancelled`).
+- Settlement de jogo `T` inclui o resultado do torneio e prémios reais; a API
+  mantém o único controlo do bracket, rank e carteira.
+
 ## Ficheiros Boost
 
 Os skills instalados em `api/.agents/skills/laravel-best-practices/`,

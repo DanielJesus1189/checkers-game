@@ -153,6 +153,14 @@ class Game extends Model
 
     public function isDraw(): bool
     {
-        return $this->winner_id === null && $this->status === GameStatus::Ended;
+        if ($this->status !== GameStatus::Ended || $this->winner_id !== null) {
+            return false;
+        }
+
+        if ($this->type === GameType::Bot) {
+            return $this->end_reason?->isDraw() ?? false;
+        }
+
+        return true;
     }
 }

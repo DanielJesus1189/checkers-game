@@ -11,23 +11,26 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
     public function register(RegisterUserRequest $request, WalletService $wallets): JsonResponse
     {
-        $user = User::create($request->validated())->refresh();
+        return DB::transaction(function () use ($request, $wallets): JsonResponse {
+            $user = User::create($request->validated())->refresh();
 
-        $wallets->walletFor($user);
+            $wallets->walletFor($user);
 
-        $token = $user->createToken('auth_token')->plainTextToken;
+            $token = $user->createToken('auth_token')->plainTextToken;
 
-        return response()->json([
-            'token' => $token,
-            'token_type' => 'Bearer',
-            'user' => new UserResource($user),
-        ], 201);
+            return response()->json([
+                'token' => $token,
+                'token_type' => 'Bearer',
+                'user' => new UserResource($user),
+            ], 201);
+        }, 3);
     }
 
     public function login(LoginRequest $request): JsonResponse

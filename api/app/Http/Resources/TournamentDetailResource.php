@@ -2,7 +2,9 @@
 
 namespace App\Http\Resources;
 
+use App\GameStatus;
 use App\Models\Tournament;
+use App\TournamentMatchStatus;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -49,7 +51,12 @@ class TournamentDetailResource extends JsonResource
                         'winner_id' => $m->winner_id,
                         'status' => $m->status->value,
                         'rematch_count' => $m->rematch_count,
-                        'game_uuid' => $m->game?->uuid,
+                        'game_uuid' => match ($m->status) {
+                            TournamentMatchStatus::InProgress => $m->games
+                                ->first(fn ($game): bool => $game->status === GameStatus::Playing)?->uuid,
+                            TournamentMatchStatus::Finished => $m->games->first()?->uuid,
+                            default => null,
+                        },
                     ])->values(),
                 ];
             })->values(),

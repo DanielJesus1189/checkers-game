@@ -2,13 +2,15 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import { useAPIStore } from './api'
+import { useAuthStore } from './auth'
 
 export const useWalletStore = defineStore('wallet', () => {
   const apiStore = useAPIStore()
+  const authStore = useAuthStore()
   const balance = ref(0)
   const exchangeRate = ref(10)
   const feePercent = ref(10)
-  const currency = ref({ name: 'Coins', symbol: 'Coins' })
+  const currency = ref({ name: '', symbol: '' })
   const transactions = ref([])
   const meta = ref({})
   const loading = ref(false)
@@ -33,9 +35,16 @@ export const useWalletStore = defineStore('wallet', () => {
       const response = await apiStore.getWallet()
       const data = response.data.data ?? response.data
       balance.value = Number(data.balance) || 0
-      exchangeRate.value = Number(data.exchange_rate) || exchangeRate.value
-      feePercent.value = Number(data.fee_percent) || feePercent.value
-      currency.value = data.currency || currency.value
+      const nextExchangeRate = Number(data.exchange_rate)
+      const nextFeePercent = Number(data.fee_percent)
+      if (Number.isInteger(nextExchangeRate) && nextExchangeRate > 0) exchangeRate.value = nextExchangeRate
+      if (Number.isInteger(nextFeePercent) && nextFeePercent >= 0 && nextFeePercent < 100) feePercent.value = nextFeePercent
+      if (typeof data.currency?.name === 'string' && typeof data.currency?.symbol === 'string') {
+        currency.value = { name: data.currency.name, symbol: data.currency.symbol }
+      }
+      if (authStore.currentUser) {
+        authStore.currentUser = { ...authStore.currentUser, balance: balance.value }
+      }
     } catch (requestError) {
       error.value = requestError?.response?.data?.message || 'Não foi possível carregar a carteira.'
       throw requestError
@@ -75,13 +84,13 @@ export const useWalletStore = defineStore('wallet', () => {
 
   const deposit = async (payload, idempotencyKey) => {
     const response = await apiStore.deposit(payload, idempotencyKey)
-    await refresh()
+    await refresh().catch(() => {})
     return response.data
   }
 
   const withdraw = async (payload, idempotencyKey) => {
     const response = await apiStore.withdraw(payload, idempotencyKey)
-    await refresh()
+    await refresh().catch(() => {})
     return response.data
   }
 

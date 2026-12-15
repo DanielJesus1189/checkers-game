@@ -133,7 +133,7 @@ export const paymentTypeLabels = {
 
 export const paymentReferenceLabels = {
   MBWAY: 'Número de telemóvel',
-  PAYPAL: 'Email PayPal',
+  PAYPAL: 'E-mail PayPal',
   IBAN: 'IBAN',
   MB: 'Referência Multibanco',
   VISA: 'Número do cartão',
@@ -153,7 +153,7 @@ export const gameErrorMessages = {
   ranked_disabled: 'Os jogos competitivos estão temporariamente indisponíveis.',
   ranked_requires_login: 'Inicia sessão para jogar jogos competitivos.',
   already_queued: 'Já estás na fila competitiva.',
-  already_in_game: 'Já tens um jogo activo.',
+  already_in_game: 'Já tens um jogo ativo.',
   ranked_insufficient_balance: 'Não tens saldo suficiente para a entrada deste jogo.',
   ranked_unavailable: 'Não foi possível iniciar o jogo competitivo. Tenta novamente.',
   ranked_cannot_cancel: 'Os jogos competitivos não podem ser cancelados.',
@@ -175,6 +175,7 @@ export const gameErrorMessages = {
   already_player: 'Já participas neste jogo.',
   too_many_spectators: 'Este jogo atingiu o limite de espectadores.',
   too_many_watching: 'Estás a assistir ao número máximo de jogos em simultâneo.',
+  server_busy: 'O servidor está ocupado. Tenta novamente dentro de instantes.',
   internal_error: 'Ocorreu um erro inesperado no servidor.',
 }
 
@@ -183,15 +184,17 @@ export const gameErrorMessage = (code, fallback = 'Ocorreu um erro no jogo.') =>
 
 export const apiErrorMessages = {
   insufficient_balance: 'Saldo insuficiente.',
+  idempotency_conflict: 'Esta chave já foi usada com outros dados de pagamento.',
   invalid_credentials: 'Credenciais inválidas.',
   account_blocked: 'Esta conta está bloqueada.',
-  forbidden: 'Não tem permissão para realizar esta ação.',
+  forbidden: 'Não tens permissão para realizar esta ação.',
   not_found: 'O recurso pedido não foi encontrado.',
   unauthenticated: 'É necessário iniciar sessão.',
-  too_many_requests: 'Demasiados pedidos. Tente novamente mais tarde.',
+  too_many_requests: 'Demasiados pedidos. Tenta novamente mais tarde.',
   validation_error: 'Os dados fornecidos são inválidos.',
-  gateway_unavailable: 'O serviço de pagamentos está indisponível.',
-  gateway_invalid: 'Os dados de pagamento foram rejeitados.',
+  gateway_unavailable: 'O serviço de pagamentos está indisponível. A transação foi cancelada com segurança.',
+  gateway_rejected: 'O serviço de pagamentos rejeitou os dados enviados.',
+  payment_outcome_unknown: 'O resultado do pagamento é desconhecido. A transação ficou pendente para reconciliação; não repitas com uma nova chave.',
   game_not_found: 'Jogo não encontrado.',
 }
 
@@ -210,6 +213,17 @@ export const messageForError = (error, fallback = 'Ocorreu um erro.') => {
   const firstFieldError = Object.values(data?.errors ?? {}).flat()[0]
   if (firstFieldError) return String(firstFieldError)
 
-  if (!error?.response) return 'Não foi possível ligar ao servidor. Verifique a ligação.'
+  if (!error?.response) {
+    if (error?.isAxiosError || error?.request) {
+      return 'Não foi possível ligar ao servidor. Verifica a ligação.'
+    }
+    return error?.message || fallback
+  }
   return error?.message || fallback
+}
+
+
+export const botLevelLabels = {
+  1: 'Fácil',
+  2: 'Normal',
 }

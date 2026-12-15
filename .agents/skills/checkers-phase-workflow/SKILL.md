@@ -26,7 +26,7 @@ O jogo da memória foi removido.
 5. Correr `npm run lint` e `npm run build` no `frontend/`.
 6. Correr o teste narrow/linters aplicáveis em `websockets/`.
 7. Actualizar `docs/contrato-api.md`, `docs/contrato-eventos.md`,
-   `docs/modelo-dados.md` e `docs/progresso.md`.
+   `docs/modelo-dados.md`, `docs/progresso.md` e `docs/qa-websockets.md`.
 8. Não fazer commits automaticamente.
 
 ## Regras
@@ -40,3 +40,14 @@ O jogo da memória foi removido.
 - Nunca fixar valores configuráveis no código; usar settings/env.
 - Todo o texto novo visível ao utilizador é em **pt-PT**; usar `docs/glossario.md`.
   Não usar nomes de moeda hard-coded nem "Coins"; ler o símbolo/nome das definições.
+
+## Fase 14 — gate de entrega
+
+- API: feed administrativo, next-matches rico, walkover transacional/idempotente
+  e settlement real cobertos por Pest.
+- WS: polling de reconciliação, journal/outbox de tournament_finish e walkover,
+  retry após reinício e settlements pessoais cobertos por `node:test`.
+- Frontend: banner/check-in, bracket ao vivo, assistir jogo e prémio/saldo
+  cobertos por lint/build.
+- Manter `TOURNAMENTS_REALTIME_ENABLED=false` até QA manual de quatro perfis,
+  espectador, admin, restart e reconciliação do ledger.

@@ -90,6 +90,7 @@ Route::middleware('service.token')->group(function () {
     Route::post('/internal/games', [InternalGameController::class, 'store']);
     Route::post('/internal/games/{uuid}/finish', [InternalGameController::class, 'finish']);
     Route::post('/internal/games/{uuid}/cancel', [InternalGameController::class, 'cancel']);
+    Route::get('/internal/tournament-events', [InternalTournamentController::class, 'tournamentEvents']);
     Route::get('/internal/tournaments/{tournament}/next-matches', [InternalTournamentController::class, 'nextMatches']);
     Route::post('/internal/tournaments/{tournament}/matches/{match}/game', [InternalTournamentController::class, 'linkGame']);
     Route::post('/internal/tournaments/{tournament}/matches/{match}/walkover', [InternalTournamentController::class, 'walkover']);
