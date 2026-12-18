@@ -21,16 +21,19 @@
     />
 
     <template v-else>
-      <Card>
-        <CardContent class="space-y-6 pt-6">
-          <div class="flex flex-wrap items-start justify-between gap-4">
-            <div class="space-y-2">
+      <Card class="tournament-overview">
+        <CardContent class="tournament-overview__content">
+          <div class="tournament-overview__heading">
+            <div class="tournament-overview__status">
               <TournamentStatusBadge :status="displayStatus" />
               <p class="text-sm text-muted-foreground">
-                {{ formatDateTime(store.detail.starts_at) }}
+                Início · {{ formatDateTime(store.detail.starts_at) }}
               </p>
             </div>
-            <div v-if="displayStatus === 'finished' && championId" class="rounded-md bg-emerald-50 p-3 text-sm text-emerald-900">
+            <div
+              v-if="displayStatus === 'finished' && championId"
+              class="rounded-md bg-emerald-50 p-3 text-sm text-emerald-900"
+            >
               <span class="font-semibold">Campeão: </span>
               <PlayerLink :player="winner" compact />
             </div>
@@ -39,22 +42,29 @@
             </p>
           </div>
 
-          <dl class="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-            <div>
+          <dl class="tournament-stat-grid">
+            <div class="tournament-stat">
               <dt class="text-muted-foreground">Participantes</dt>
-              <dd class="font-medium">{{ store.detail.players_count }} / {{ store.detail.max_players }}</dd>
+              <dd class="tournament-stat__value">
+                {{ store.detail.players_count }}
+                <span class="tournament-stat__unit">/ {{ store.detail.max_players }}</span>
+              </dd>
             </div>
-            <div>
+            <div class="tournament-stat">
               <dt class="text-muted-foreground">Inscrição</dt>
-              <dd><CurrencyAmount :amount="store.detail.entry_fee" /></dd>
+              <dd class="tournament-stat__value">
+                <CurrencyAmount :amount="store.detail.entry_fee" />
+              </dd>
             </div>
-            <div>
+            <div class="tournament-stat">
               <dt class="text-muted-foreground">Bolsa de prémios</dt>
-              <dd><CurrencyAmount :amount="store.detail.pool" /></dd>
+              <dd class="tournament-stat__value">
+                <CurrencyAmount :amount="store.detail.pool" />
+              </dd>
             </div>
-            <div v-if="authStore.isLoggedIn">
+            <div v-if="authStore.isLoggedIn" class="tournament-stat">
               <dt class="text-muted-foreground">Saldo disponível</dt>
-              <dd>
+              <dd class="tournament-stat__value">
                 <CurrencyAmount v-if="!walletStore.loading && !walletStore.error" :amount="walletStore.balance" />
                 <span v-else-if="walletStore.loading">A carregar…</span>
                 <span v-else class="text-destructive">{{ walletStore.error }}</span>
@@ -62,7 +72,7 @@
             </div>
           </dl>
 
-          <div v-if="authStore.isLoggedIn" class="space-y-2">
+          <div v-if="authStore.isLoggedIn" class="tournament-overview__actions">
             <Button
               v-if="isRegistered"
               type="button"
@@ -100,14 +110,13 @@
               Tentar carregar o saldo novamente
             </Button>
           </div>
-          <div v-else-if="store.detail.status === 'open'" class="space-y-2 text-sm">
+          <div v-else-if="store.detail.status === 'open'" class="tournament-login-callout">
             <p>Inicia sessão para te inscreveres neste torneio.</p>
-            <RouterLink
-              :to="{ name: 'login', query: { redirect: route.fullPath } }"
-              class="font-medium underline"
-            >
-              Iniciar sessão
-            </RouterLink>
+            <Button as-child>
+              <RouterLink :to="{ name: 'login', query: { redirect: route.fullPath } }">
+                Iniciar sessão
+              </RouterLink>
+            </Button>
           </div>
         </CardContent>
       </Card>

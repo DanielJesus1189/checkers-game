@@ -1,7 +1,7 @@
 <template>
   <div class="flex min-h-[70vh] items-center justify-center px-4 py-12">
     <form class="w-full max-w-md space-y-5" @submit.prevent="handleSubmit">
-      <PageHeader title="Criar conta" description="Regista-te para começares a jogar Checkers." />
+      <PageHeader title="Criar conta" description="Regista-te para começares a jogar." />
 
       <div v-if="formError" role="alert" class="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
         {{ formError }}

@@ -1,25 +1,32 @@
 <template>
-  <div class="mx-auto min-h-[calc(100vh-5rem)] max-w-7xl px-4 pb-8 sm:px-6 lg:px-8">
-    <div class="flex items-center justify-between border-b py-4 lg:hidden">
-      <RouterLink :to="{ name: 'admin-dashboard' }" class="font-semibold">Administração</RouterLink>
-      <Button type="button" variant="outline" aria-label="Abrir navegação" @click="menuOpen = !menuOpen">
+  <div class="admin-shell">
+    <div class="admin-mobile-bar">
+      <RouterLink :to="{ name: 'admin-dashboard' }">Administração</RouterLink>
+      <Button
+        type="button"
+        variant="outline"
+        :aria-expanded="menuOpen"
+        aria-controls="admin-navigation"
+        @click="menuOpen = !menuOpen"
+      >
         {{ menuOpen ? 'Fechar' : 'Menu' }}
       </Button>
     </div>
 
-    <div class="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:py-6">
+    <div class="admin-layout">
       <aside
-        class="lg:block"
-        :class="menuOpen ? 'block' : 'hidden'"
+        id="admin-navigation"
+        class="admin-sidebar"
+        :class="{ 'is-open': menuOpen }"
         aria-label="Navegação da administração"
       >
-        <nav class="space-y-1 rounded-lg border p-3 lg:sticky lg:top-4">
+        <nav class="admin-navigation">
           <RouterLink
             v-for="item in links"
             :key="item.name"
             :to="{ name: item.name }"
-            class="block rounded-md px-3 py-2 text-sm"
-            :class="route.name === item.name ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'"
+            class="admin-navigation__link"
+            :class="{ 'is-active': route.name === item.name }"
             @click="menuOpen = false"
           >
             {{ item.label }}
@@ -27,12 +34,12 @@
         </nav>
       </aside>
 
-      <main class="min-w-0 space-y-5">
-        <nav aria-label="Trilho de navegação" class="text-sm text-muted-foreground">
-          <RouterLink :to="{ name: 'admin-dashboard' }" class="hover:underline">Administração</RouterLink>
+      <main class="admin-content">
+        <nav aria-label="Trilho de navegação" class="admin-breadcrumbs">
+          <RouterLink :to="{ name: 'admin-dashboard' }">Administração</RouterLink>
           <template v-if="route.name !== 'admin-dashboard'">
             <span aria-hidden="true"> / </span>
-            <span class="text-foreground">{{ currentLabel }}</span>
+            <span>{{ currentLabel }}</span>
           </template>
         </nav>
         <RouterView />

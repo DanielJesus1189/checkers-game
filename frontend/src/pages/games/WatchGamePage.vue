@@ -3,9 +3,11 @@
     <PageHeader :title="pageTitle" :description="subtitle">
       <template #actions>
         <Button type="button" variant="outline" @click="flip = !flip">{{ spectatorLabels.flipBoard }}</Button>
-        <RouterLink :to="{ name: 'live-games' }" class="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium">
-          {{ spectatorLabels.backToLive }}
-        </RouterLink>
+        <Button as-child variant="outline">
+          <RouterLink :to="{ name: 'live-games' }">
+            {{ spectatorLabels.backToLive }}
+          </RouterLink>
+        </Button>
       </template>
     </PageHeader>
 
@@ -57,14 +59,15 @@
       </div>
 
       <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <Card>
-          <CardContent class="space-y-3 p-3 sm:p-4">
+        <Card class="mx-auto h-fit w-full max-w-[38rem] self-start py-3">
+          <CardContent class="space-y-3 p-3">
             <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
               <p class="font-medium">{{ sideLabel(snapshot.turn) }} a jogar</p>
               <p class="text-muted-foreground">Jogada {{ snapshot.moveNumber + 1 }}</p>
             </div>
 
             <CheckersBoard
+              class="mx-auto"
               :board="snapshot.board"
               :legal-moves="[]"
               :you-color="bottomColor"
@@ -83,8 +86,8 @@
           >
             <CardContent class="flex items-center justify-between gap-3 py-4">
               <div class="min-w-0">
-                <p class="flex flex-wrap items-center gap-2 font-medium">
-                  <span class="truncate">{{ snapshot.players[color]?.nickname ?? '—' }}</span>
+                <p class="flex min-w-0 items-center gap-2 font-medium">
+                  <span class="min-w-0 truncate">{{ snapshot.players[color]?.nickname ?? '—' }}</span>
                   <Badge v-if="snapshot.players[color]?.isGuest" variant="outline">Convidado</Badge>
                 </p>
                 <p class="text-xs text-muted-foreground">

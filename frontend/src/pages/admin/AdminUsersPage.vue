@@ -42,8 +42,8 @@
         <table class="w-full min-w-[60rem] text-left text-sm">
           <thead class="bg-muted/50"><tr>
             <th class="p-3">Utilizador</th><th class="p-3">Email</th><th class="p-3">Papel</th><th class="p-3">Estado</th>
-            <th class="p-3"><button type="button" class="underline" @click="sortBy('rank')">Classificação</button></th>
-            <th class="p-3"><button type="button" class="underline" @click="sortBy('created_at')">Registado</button></th><th class="p-3">Ações</th>
+            <th class="p-3"><button type="button" class="button-quiet underline" @click="sortBy('rank')">Classificação</button></th>
+            <th class="p-3"><button type="button" class="button-quiet underline" @click="sortBy('created_at')">Registado</button></th><th class="p-3">Ações</th>
           </tr></thead>
           <tbody>
             <tr v-for="user in store.users" :key="user.id" class="border-t">

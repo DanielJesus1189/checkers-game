@@ -10,22 +10,21 @@
       <Button type="button" variant="link" class="h-auto p-0" @click="reconnect">Tentar novamente</Button>
     </p>
 
-    <Card v-if="activeGameId">
-      <CardContent class="flex flex-wrap items-center justify-between gap-3 pt-6">
+    <Card v-if="activeGameId" class="mx-auto w-fit max-w-full py-3">
+      <CardContent class="flex flex-wrap items-center justify-between gap-3 p-4">
         <div>
           <p class="font-medium">Tens um jogo em curso.</p>
           <p class="text-sm text-muted-foreground">Volta ao tabuleiro para continuares a partida.</p>
         </div>
-        <RouterLink
-          :to="{ name: 'live-game', params: { id: activeGameId } }"
-          class="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
-        >
-          Voltar ao jogo
-        </RouterLink>
+        <Button as-child>
+          <RouterLink :to="{ name: 'live-game', params: { id: activeGameId } }">
+            Voltar ao jogo
+          </RouterLink>
+        </Button>
       </CardContent>
     </Card>
 
-    <Card class="max-w-2xl">
+    <Card class="mx-auto max-w-2xl">
       <CardHeader>
         <CardTitle>Novo jogo contra bot</CardTitle>
         <CardDescription>Escolhe o nível, a tua cor e o tempo.</CardDescription>

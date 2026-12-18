@@ -78,8 +78,8 @@
       <div class="hidden overflow-x-auto rounded-lg border md:block">
         <table class="w-full min-w-[72rem] text-left text-sm">
           <thead class="bg-muted/50"><tr>
-            <th class="p-3"><button class="underline" @click="sortBy('created_at')">Data</button></th><th class="p-3">Utilizador</th><th class="p-3">Tipo</th><th class="p-3">Estado</th>
-            <th class="p-3"><button class="underline" @click="sortBy('amount')">Montante</button></th><th class="p-3">Comissão</th><th class="p-3">Valor (€)</th>
+            <th class="p-3"><button class="button-quiet underline" @click="sortBy('created_at')">Data</button></th><th class="p-3">Utilizador</th><th class="p-3">Tipo</th><th class="p-3">Estado</th>
+            <th class="p-3"><button class="button-quiet underline" @click="sortBy('amount')">Montante</button></th><th class="p-3">Comissão</th><th class="p-3">Valor (€)</th>
             <th class="p-3">Método</th><th class="p-3">Jogo / torneio</th><th class="p-3">Referência</th><th class="p-3">Saldo após</th><th class="p-3">Detalhe</th>
           </tr></thead>
           <tbody><tr v-for="tx in store.ledger" :key="tx.id" class="border-t">

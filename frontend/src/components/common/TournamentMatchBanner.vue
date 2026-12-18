@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { Button } from '@/components/ui/button'
 import { useSocketStore } from '@/stores/socket'
 
 const socketStore = useSocketStore()
@@ -65,9 +66,9 @@ const checkedIn = (m) => (m.checkedIn ?? []).includes('you')
           >
             {{ remaining(m) === 0 ? 'Prazo terminado' : 'Confirmar presença' }}
           </button>
-          <RouterLink :to="`/tournaments/${m.tournamentId}`" class="rounded-md border px-3 py-1.5 text-slate-700 hover:bg-slate-50">
-            Ver torneio
-          </RouterLink>
+          <Button as-child variant="outline" size="sm">
+            <RouterLink :to="`/tournaments/${m.tournamentId}`">Ver torneio</RouterLink>
+          </Button>
         </div>
       </div>
     </div>
