@@ -2,8 +2,8 @@
   <section class="space-y-6">
     <PageHeader title="Classificação" description="Jogadores ordenados pela classificação competitiva." />
 
-    <Card v-if="authStore.isLoggedIn">
-      <CardContent class="flex flex-wrap items-center justify-between gap-4 pt-6">
+    <Card v-if="authStore.isLoggedIn" class="mx-auto w-fit max-w-full py-4">
+      <CardContent class="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-0">
         <div>
           <h2 class="font-semibold">A tua posição</h2>
           <p v-if="store.ownPositionLoading" class="text-sm text-muted-foreground">A carregar…</p>
@@ -13,13 +13,6 @@
           </p>
           <p v-else class="text-sm text-muted-foreground">A tua posição ainda não está disponível.</p>
         </div>
-        <RouterLink
-          v-if="store.ownPosition"
-          :to="{ name: 'player-profile', params: { id: store.ownPosition.id } }"
-          class="text-sm font-medium underline"
-        >
-          Ver perfil
-        </RouterLink>
         <Button
           v-if="store.ownPosition && ownPositionPage !== store.page"
           type="button"
@@ -45,13 +38,13 @@
           :class="{ 'is-first': Number(entry.position ?? index + 1) === 1 }"
         >
           <span class="leaderboard-podium__place">{{ entry.position ?? index + 1 }}</span>
-          <div class="min-w-0">
+          <div class="min-w-0 flex-1">
             <PlayerLink :player="entry" :rank="entry.rank" compact />
-            <p class="leaderboard-podium__record">
-              {{ entry.wins ?? 0 }} vitórias <span aria-hidden="true">·</span>
-              {{ entry.games ?? 0 }} jogos
-            </p>
           </div>
+          <p class="leaderboard-podium__record">
+            {{ entry.wins ?? 0 }} vitórias <span aria-hidden="true">·</span>
+            {{ entry.games ?? 0 }} jogos
+          </p>
         </li>
       </ol>
     </section>
@@ -125,7 +118,6 @@
 
 <script setup>
 import { computed, onMounted } from 'vue'
-import { RouterLink } from 'vue-router'
 
 import EmptyState from '@/components/common/EmptyState.vue'
 import LoadingSkeleton from '@/components/common/LoadingSkeleton.vue'

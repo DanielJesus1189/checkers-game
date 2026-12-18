@@ -80,8 +80,8 @@
       </Card>
 
       <div v-else class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <Card>
-          <CardContent class="space-y-3 p-3 sm:p-4">
+        <Card class="mx-auto h-fit w-full max-w-[38rem] self-start py-3">
+          <CardContent class="space-y-3 p-3">
             <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
               <p class="font-medium">
                 {{ snapshot.turn === snapshot.you.color ? 'É a tua vez' : `${sideLabel(snapshot.turn)} a jogar` }}
@@ -92,6 +92,7 @@
             </div>
 
             <CheckersBoard
+              class="mx-auto"
               :board="snapshot.board"
               :legal-moves="snapshot.legalMoves ?? []"
               :you-color="snapshot.you.color"
@@ -114,16 +115,16 @@
           >
             <CardContent class="flex items-center justify-between gap-3 py-4">
               <div class="min-w-0">
-                <p class="flex flex-wrap items-center gap-2 font-medium">
-                  <span class="truncate">{{ snapshot.players[color]?.nickname ?? '-' }}</span>
-                  <Badge v-if="snapshot.you.color === color" variant="secondary">Tu</Badge>
+                <p class="flex min-w-0 items-center gap-2 font-medium">
+                  <span class="min-w-0 truncate">{{ snapshot.players[color]?.nickname ?? '-' }}</span>
                   <Badge v-if="snapshot.players[color]?.isBot" variant="outline">Bot</Badge>
                   <Badge v-else-if="snapshot.players[color]?.isGuest" variant="outline">Convidado</Badge>
+                  <Badge v-if="snapshot.you.color === color" variant="secondary">Tu</Badge>
                 </p>
-                <p class="text-xs text-muted-foreground">
+                <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                   {{ sideLabel(color) }}
-                   <span v-if="snapshot.players[color]?.rank"> · Rank {{ snapshot.players[color].rank }}</span>
-                   <span v-if="snapshot.players[color] && !snapshot.players[color].connected && !snapshot.players[color]?.isBot"> · Desligado</span>
+                  <span v-if="snapshot.players[color]?.rank"> · Rank {{ snapshot.players[color].rank }}</span>
+                  <span v-if="snapshot.players[color] && !snapshot.players[color].connected && !snapshot.players[color]?.isBot"> · Desligado</span>
                 </p>
               </div>
               <p

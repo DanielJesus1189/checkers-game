@@ -10,8 +10,8 @@
       <Button type="button" variant="link" class="h-auto p-0" @click="reconnect">Tentar novamente</Button>
     </p>
 
-    <Card v-if="activeGameId">
-      <CardContent class="flex flex-wrap items-center justify-between gap-3 pt-6">
+    <Card v-if="activeGameId" class="mx-auto w-fit max-w-full py-3">
+      <CardContent class="flex flex-wrap items-center justify-between gap-3 p-4">
         <div>
           <p class="font-medium">Tens um jogo em curso.</p>
           <p class="text-sm text-muted-foreground">Volta ao tabuleiro para continuares a partida.</p>
