@@ -63,13 +63,17 @@
         <p v-if="settlementText" class="mt-2 text-sm">{{ settlementText }}</p>
       </div>
 
-      <Card v-if="snapshot.status === 'waiting'">
-        <CardContent class="flex flex-wrap items-center justify-between gap-3 pt-6">
-          <div>
-            <p class="font-medium">À espera de adversário.</p>
-            <p class="text-sm text-muted-foreground">
-              Partilha o lobby para alguém entrar no teu jogo de {{ sideLabel(snapshot.you.color) }}.
-            </p>
+      <Card v-if="snapshot.status === 'waiting'" class="waiting-game-card">
+        <CardContent class="waiting-game-card__content">
+          <div class="waiting-game-card__copy">
+            <span class="waiting-game-card__indicator" aria-hidden="true"></span>
+            <div>
+              <p class="waiting-game-card__eyebrow">Jogo criado</p>
+              <h2 class="waiting-game-card__title">À espera de adversário</h2>
+              <p class="text-sm text-muted-foreground">
+                Partilha o lobby para alguém entrar no teu jogo de {{ sideLabel(snapshot.you.color) }}.
+              </p>
+            </div>
           </div>
           <Button type="button" variant="outline" @click="cancelGame">Cancelar jogo</Button>
         </CardContent>
@@ -258,7 +262,7 @@ const pageTitle = computed(() => {
 })
 const subtitle = computed(() => {
   if (!snapshot.value) return 'Carregar jogo...'
-  if (snapshot.value.status === 'waiting') return 'A aguardar adversário.'
+  if (snapshot.value.status === 'waiting') return 'A partida começa assim que alguém entrar.'
   if (snapshot.value.status === 'ended') return 'Jogo terminado.'
   if (snapshot.value.type === 'ranked') return 'Partida competitiva.'
   if (snapshot.value.type === 'tournament') return 'Partida pública do torneio.'

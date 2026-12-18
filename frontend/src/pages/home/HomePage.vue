@@ -1,16 +1,55 @@
 <template>
-  <section class="space-y-8">
-    <PageHeader
-      title="Damas portuguesas online"
-      description="Consulta a classificação, descobre torneios e acompanha os teus jogos."
-    />
+  <section class="home-page">
+    <div class="home-hero">
+      <div class="home-hero__copy">
+        <p class="home-hero__eyebrow">Damas portuguesas · Multijogador online</p>
+        <h1>Estratégia, jogada a jogada.</h1>
+        <p class="home-hero__description">
+          Encontra uma partida, acompanha os jogos em direto e descobre quem lidera a classificação.
+        </p>
+        <div class="home-hero__actions">
+          <RouterLink
+            :to="{ name: 'game-lobby' }"
+            class="home-hero__action home-hero__action--primary"
+          >
+            Encontrar partida
+          </RouterLink>
+          <RouterLink
+            :to="{ name: 'live-games' }"
+            class="home-hero__action home-hero__action--secondary"
+          >
+            Ver jogos ao vivo
+          </RouterLink>
+        </div>
+      </div>
 
-    <div class="grid gap-6 lg:grid-cols-2">
-      <Card>
+      <div class="home-hero__board-wrap" aria-hidden="true">
+        <div class="home-board">
+          <div class="home-board__grid">
+            <span
+              v-for="square in boardSquares"
+              :key="square"
+              class="home-board__square"
+              :class="{ 'home-board__square--dark': isDarkSquare(square) }"
+            >
+              <span
+                v-if="hasPiece(square)"
+                class="home-board__piece"
+                :class="{ 'home-board__piece--dark': isDarkPiece(square) }"
+              ></span>
+            </span>
+          </div>
+        </div>
+        <p class="home-board__caption">Damas portuguesas</p>
+      </div>
+    </div>
+
+    <div class="home-sections">
+      <Card class="home-panel">
         <CardHeader>
           <div class="flex items-center justify-between gap-3">
             <CardTitle>Melhores jogadores</CardTitle>
-            <RouterLink :to="{ name: 'leaderboard' }" class="text-sm underline">
+            <RouterLink :to="{ name: 'leaderboard' }" class="home-section-link">
               Ver classificação
             </RouterLink>
           </div>
@@ -18,7 +57,9 @@
         <CardContent class="space-y-3">
           <p v-if="leaderboard.topError" role="alert" class="text-sm text-destructive">
             {{ leaderboard.topError }}
-            <Button type="button" variant="link" class="h-auto p-0" @click="loadTop">Tentar novamente</Button>
+            <Button type="button" variant="link" class="h-auto p-0" @click="loadTop">
+              Tentar novamente
+            </Button>
           </p>
           <LoadingSkeleton v-else-if="leaderboard.topLoading" :rows="3" />
           <EmptyState
@@ -30,7 +71,7 @@
             <li
               v-for="(player, index) in leaderboard.topEntries.slice(0, 5)"
               :key="player.id"
-              class="flex items-center gap-3 rounded-md border p-3"
+              class="home-list-row flex items-center gap-3 rounded-md border p-3"
             >
               <span class="w-7 text-center font-semibold">{{ player.position ?? index + 1 }}</span>
               <PlayerLink :player="player" :rank="player.rank" />
@@ -39,11 +80,11 @@
         </CardContent>
       </Card>
 
-      <Card>
+      <Card class="home-panel">
         <CardHeader>
           <div class="flex items-center justify-between gap-3">
             <CardTitle>Torneios abertos</CardTitle>
-            <RouterLink :to="{ name: 'tournaments' }" class="text-sm underline">
+            <RouterLink :to="{ name: 'tournaments' }" class="home-section-link">
               Ver torneios
             </RouterLink>
           </div>
@@ -51,7 +92,12 @@
         <CardContent class="space-y-3">
           <p v-if="tournaments.error" role="alert" class="text-sm text-destructive">
             {{ tournaments.error }}
-            <Button type="button" variant="link" class="h-auto p-0" @click="loadOpenTournaments">
+            <Button
+              type="button"
+              variant="link"
+              class="h-auto p-0"
+              @click="loadOpenTournaments"
+            >
               Tentar novamente
             </Button>
           </p>
@@ -65,12 +111,12 @@
             <li
               v-for="tournament in openTournaments"
               :key="tournament.id"
-              class="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
+              class="home-list-row flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
             >
               <div class="min-w-0">
                 <RouterLink
                   :to="{ name: 'tournament-detail', params: { id: tournament.id } }"
-                  class="font-medium underline"
+                  class="font-medium"
                 >
                   {{ tournament.name }}
                 </RouterLink>
@@ -86,11 +132,11 @@
       </Card>
     </div>
 
-    <Card v-if="authStore.isLoggedIn">
+    <Card v-if="authStore.isLoggedIn" class="home-panel">
       <CardHeader>
         <div class="flex items-center justify-between gap-3">
           <CardTitle>Os teus últimos jogos</CardTitle>
-          <RouterLink :to="{ name: 'history' }" class="text-sm underline">
+          <RouterLink :to="{ name: 'history' }" class="home-section-link">
             Ver histórico
           </RouterLink>
         </div>
@@ -108,7 +154,7 @@
           title="Ainda não tens jogos"
           description="Explora os torneios disponíveis para começares."
         >
-          <RouterLink :to="{ name: 'tournaments' }" class="mt-3 inline-block underline">
+          <RouterLink :to="{ name: 'tournaments' }" class="home-section-link mt-3 inline-block">
             Explorar torneios
           </RouterLink>
         </EmptyState>
@@ -116,10 +162,13 @@
           <li
             v-for="game in games.history.slice(0, 3)"
             :key="game.id"
-            class="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
+            class="home-list-row flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
           >
             <div class="space-y-1">
-              <RouterLink :to="{ name: 'game-detail', params: { id: game.id } }" class="font-medium underline">
+              <RouterLink
+                :to="{ name: 'game-detail', params: { id: game.id } }"
+                class="font-medium"
+              >
                 {{ formatDateTime(game.ended_at || game.began_at) }}
               </RouterLink>
               <div class="flex flex-wrap items-center gap-2">
@@ -147,7 +196,6 @@ import CurrencyAmount from '@/components/common/CurrencyAmount.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import GameTypeBadge from '@/components/common/GameTypeBadge.vue'
 import LoadingSkeleton from '@/components/common/LoadingSkeleton.vue'
-import PageHeader from '@/components/common/PageHeader.vue'
 import PlayerLink from '@/components/common/PlayerLink.vue'
 import ResultBadge from '@/components/common/ResultBadge.vue'
 import TournamentStatusBadge from '@/components/common/TournamentStatusBadge.vue'
@@ -163,10 +211,23 @@ const authStore = useAuthStore()
 const games = useGamesStore()
 const leaderboard = useLeaderboardStore()
 const tournaments = useTournamentsStore()
+const boardSquares = Array.from({ length: 64 }, (_, index) => index)
 const openTournaments = computed(() =>
   tournaments.items.filter((tournament) => tournament.status === 'open').slice(0, 3),
 )
 
+const isDarkSquare = (square) => {
+  const row = Math.floor(square / 8)
+  const column = square % 8
+  return (row + column) % 2 === 1
+}
+
+const hasPiece = (square) => {
+  const row = Math.floor(square / 8)
+  return isDarkSquare(square) && (row < 3 || row > 4)
+}
+
+const isDarkPiece = (square) => Math.floor(square / 8) < 3
 const loadTop = () => leaderboard.loadTop(5).catch(() => {})
 const loadOpenTournaments = () =>
   tournaments.loadList({ nextPage: 1, nextStatus: 'open' }).catch(() => {})

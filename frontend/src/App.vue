@@ -1,45 +1,131 @@
 <template>
-  <Toaster rich-colors />
-  <nav class="mx-auto flex max-w-6xl flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-    <RouterLink :to="{ name: 'home' }" class="text-xl font-semibold">Checkers</RouterLink>
-    <NavigationMenu>
-      <NavigationMenuList class="flex flex-wrap gap-1">
-        <NavigationMenuItem><NavigationMenuLink as-child><RouterLink :to="{ name: 'leaderboard' }">Classificação</RouterLink></NavigationMenuLink></NavigationMenuItem>
-        <NavigationMenuItem><NavigationMenuLink as-child><RouterLink :to="{ name: 'tournaments' }">Torneios</RouterLink></NavigationMenuLink></NavigationMenuItem>
-        <NavigationMenuItem><NavigationMenuLink as-child><RouterLink :to="{ name: 'game-lobby' }">Jogar</RouterLink></NavigationMenuLink></NavigationMenuItem>
-        <NavigationMenuItem><NavigationMenuLink as-child><RouterLink :to="{ name: 'bot-game' }">Contra bot</RouterLink></NavigationMenuLink></NavigationMenuItem>
-        <NavigationMenuItem><NavigationMenuLink as-child><RouterLink :to="{ name: 'live-games' }">Ao vivo</RouterLink></NavigationMenuLink></NavigationMenuItem>
-        <NavigationMenuItem><NavigationMenuLink as-child><RouterLink :to="{ name: 'ranked-queue' }">Competitivo</RouterLink></NavigationMenuLink></NavigationMenuItem>
-        <NavigationMenuItem v-if="socketStore.activeGameId"><NavigationMenuLink as-child><RouterLink :to="{ name: 'live-game', params: { id: socketStore.activeGameId } }" class="font-medium text-amber-700">Jogo em curso</RouterLink></NavigationMenuLink></NavigationMenuItem>
-        <NavigationMenuItem v-if="authStore.isLoggedIn"><NavigationMenuLink as-child><RouterLink :to="{ name: 'history' }">Histórico</RouterLink></NavigationMenuLink></NavigationMenuItem>
-        <NavigationMenuItem v-if="authStore.isAdmin"><NavigationMenuLink as-child><RouterLink :to="{ name: 'admin-dashboard' }">Administração</RouterLink></NavigationMenuLink></NavigationMenuItem>
-        <NavigationMenuItem v-if="authStore.isLoggedIn"><NavigationMenuLink as-child><RouterLink :to="{ name: 'wallet' }">Carteira <CurrencyAmount v-if="authStore.currentUser" :amount="authStore.currentUser.balance ?? 0" class="ml-1 text-xs text-muted-foreground" /></RouterLink></NavigationMenuLink></NavigationMenuItem>
-        <NavigationMenuItem v-if="!authStore.isLoggedIn"><NavigationMenuLink as-child><RouterLink :to="{ name: 'login' }">Iniciar sessão</RouterLink></NavigationMenuLink></NavigationMenuItem>
-        <NavigationMenuItem v-if="!authStore.isLoggedIn"><NavigationMenuLink as-child><RouterLink :to="{ name: 'register' }">Registar</RouterLink></NavigationMenuLink></NavigationMenuItem>
-        <NavigationMenuItem v-else>
-          <NavigationMenuTrigger>{{ authStore.currentUser?.name }} — Conta</NavigationMenuTrigger>
-          <NavigationMenuContent>
-            <div class="grid min-w-48 gap-1 p-2">
-              <NavigationMenuLink as-child><RouterLink :to="{ name: 'profile' }" class="rounded-md px-3 py-2 text-sm hover:bg-accent">Perfil</RouterLink></NavigationMenuLink>
-              <NavigationMenuLink as-child><RouterLink :to="{ name: 'my-tournaments' }" class="rounded-md px-3 py-2 text-sm hover:bg-accent">Os meus torneios</RouterLink></NavigationMenuLink>
-              <button type="button" class="rounded-md px-3 py-2 text-left text-sm hover:bg-accent" @click="logout">Terminar sessão</button>
-            </div>
-          </NavigationMenuContent>
-        </NavigationMenuItem>
-      </NavigationMenuList>
-    </NavigationMenu>
-  </nav>
-  <main class="mx-auto max-w-6xl px-5 pb-10"><TournamentMatchBanner v-if="authStore.isLoggedIn" />
-      <RouterView /></main>
+  <div class="app-shell">
+    <Toaster
+      rich-colors
+      position="top-right"
+      close-button
+      close-button-position="top-right"
+      container-aria-label="Notificações"
+      :toast-options="{ closeButtonAriaLabel: 'Fechar aviso' }"
+    />
+    <TournamentMatchBanner v-if="authStore.isLoggedIn" />
+
+    <header class="site-header">
+      <div class="site-header__inner">
+        <RouterLink
+          :to="{ name: 'home' }"
+          class="brand"
+          aria-label="Checkers — página inicial"
+          @click="closeMenu"
+        >
+          <span class="brand__mark" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </span>
+          <span class="brand__name">Checkers</span>
+        </RouterLink>
+
+        <button
+          type="button"
+          class="mobile-menu-toggle"
+          :aria-expanded="menuOpen"
+          aria-controls="primary-navigation"
+          @click="menuOpen = !menuOpen"
+        >
+          <span>{{ menuOpen ? 'Fechar' : 'Menu' }}</span>
+          <span class="mobile-menu-toggle__icon" aria-hidden="true">
+            <span></span><span></span>
+          </span>
+        </button>
+
+        <nav
+          id="primary-navigation"
+          class="primary-navigation"
+          :class="{ 'is-open': menuOpen }"
+          aria-label="Navegação principal"
+        >
+          <div class="primary-navigation__links">
+            <RouterLink :to="{ name: 'leaderboard' }" @click="closeMenu">
+              Classificação
+            </RouterLink>
+            <RouterLink :to="{ name: 'tournaments' }" @click="closeMenu">Torneios</RouterLink>
+            <RouterLink :to="{ name: 'game-lobby' }" @click="closeMenu">Jogar</RouterLink>
+            <RouterLink :to="{ name: 'bot-game' }" @click="closeMenu">Contra bot</RouterLink>
+            <RouterLink :to="{ name: 'live-games' }" @click="closeMenu">Ao vivo</RouterLink>
+            <RouterLink :to="{ name: 'ranked-queue' }" @click="closeMenu">Competitivo</RouterLink>
+            <RouterLink
+              v-if="socketStore.activeGameId"
+              :to="{ name: 'live-game', params: { id: socketStore.activeGameId } }"
+              class="primary-navigation__current-game"
+              @click="closeMenu"
+            >
+              Jogo em curso
+            </RouterLink>
+          </div>
+
+          <div class="primary-navigation__account">
+            <template v-if="authStore.isLoggedIn">
+              <details class="account-menu">
+                <summary>
+                  <span class="account-menu__name">{{ authStore.currentUser?.name ?? 'Conta' }}</span>
+                  <span class="account-menu__label">Conta</span>
+                </summary>
+                <div class="account-menu__panel">
+                  <RouterLink :to="{ name: 'profile' }" @click="closeMenu">Perfil</RouterLink>
+                  <RouterLink :to="{ name: 'wallet' }" @click="closeMenu">
+                    Carteira
+                    <CurrencyAmount
+                      v-if="authStore.currentUser"
+                      :amount="authStore.currentUser.balance ?? 0"
+                    />
+                  </RouterLink>
+                  <RouterLink :to="{ name: 'history' }" @click="closeMenu">Histórico</RouterLink>
+                  <RouterLink :to="{ name: 'my-tournaments' }" @click="closeMenu">
+                    Os meus torneios
+                  </RouterLink>
+                  <RouterLink
+                    v-if="authStore.isAdmin"
+                    :to="{ name: 'admin-dashboard' }"
+                    @click="closeMenu"
+                  >
+                    Administração
+                  </RouterLink>
+                  <button type="button" class="button-quiet" @click="logout">
+                    Terminar sessão
+                  </button>
+                </div>
+              </details>
+            </template>
+            <template v-else>
+              <RouterLink :to="{ name: 'login' }" class="account-login" @click="closeMenu">
+                Iniciar sessão
+              </RouterLink>
+              <RouterLink :to="{ name: 'register' }" class="account-register" @click="closeMenu">
+                Registar
+              </RouterLink>
+            </template>
+          </div>
+        </nav>
+      </div>
+    </header>
+
+    <main class="site-main">
+      <RouterView />
+    </main>
+
+    <footer class="site-footer">
+      <span>Checkers <span aria-hidden="true">·</span> Damas portuguesas online</span>
+      <RouterLink :to="{ name: 'about' }">Sobre o projeto</RouterLink>
+    </footer>
+  </div>
 </template>
+
 <script setup>
-import { onMounted } from 'vue'
-import { RouterLink, RouterView, useRouter } from 'vue-router'
+import { onMounted, ref, watch } from 'vue'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import TournamentMatchBanner from '@/components/common/TournamentMatchBanner.vue'
 import CurrencyAmount from '@/components/common/CurrencyAmount.vue'
 import 'vue-sonner/style.css'
-import { NavigationMenu, NavigationMenuContent, NavigationMenuItem, NavigationMenuLink, NavigationMenuList, NavigationMenuTrigger } from '@/components/ui/navigation-menu'
 import { Toaster } from '@/components/ui/sonner'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
@@ -49,6 +135,17 @@ const authStore = useAuthStore()
 const settingsStore = useSettingsStore()
 const socketStore = useSocketStore()
 const router = useRouter()
+const route = useRoute()
+const menuOpen = ref(false)
+
+const closeMenu = () => {
+  menuOpen.value = false
+}
+
+watch(
+  () => route.fullPath,
+  () => closeMenu(),
+)
 
 const logout = async () => {
   socketStore.emitLeave()

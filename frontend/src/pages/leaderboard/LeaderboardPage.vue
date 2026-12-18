@@ -32,19 +32,29 @@
       </CardContent>
     </Card>
 
-    <div v-if="store.page === 1 && podium.length" class="grid gap-3 sm:grid-cols-3">
-      <Card v-for="entry in podium" :key="entry.id" class="border-primary/20">
-        <CardContent class="flex items-center gap-3 pt-6">
-          <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted font-semibold">
-            {{ entry.position }}
-          </span>
+    <section
+      v-if="store.page === 1 && podium.length"
+      class="leaderboard-podium"
+      aria-label="Pódio da classificação"
+    >
+      <ol class="leaderboard-podium__list">
+        <li
+          v-for="(entry, index) in podium"
+          :key="entry.id"
+          class="leaderboard-podium__entry"
+          :class="{ 'is-first': Number(entry.position ?? index + 1) === 1 }"
+        >
+          <span class="leaderboard-podium__place">{{ entry.position ?? index + 1 }}</span>
           <div class="min-w-0">
             <PlayerLink :player="entry" :rank="entry.rank" compact />
-            <p class="text-xs text-muted-foreground">{{ entry.wins }} vitórias · {{ entry.games }} jogos</p>
+            <p class="leaderboard-podium__record">
+              {{ entry.wins ?? 0 }} vitórias <span aria-hidden="true">·</span>
+              {{ entry.games ?? 0 }} jogos
+            </p>
           </div>
-        </CardContent>
-      </Card>
-    </div>
+        </li>
+      </ol>
+    </section>
 
     <Card>
       <CardContent class="space-y-4 pt-6">

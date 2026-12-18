@@ -16,12 +16,11 @@
           <p class="font-medium">Tens um jogo em curso.</p>
           <p class="text-sm text-muted-foreground">Volta ao tabuleiro para continuares a partida.</p>
         </div>
-        <RouterLink
-          :to="{ name: 'live-game', params: { id: activeGameId } }"
-          class="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
-        >
-          Voltar ao jogo
-        </RouterLink>
+        <Button as-child>
+          <RouterLink :to="{ name: 'live-game', params: { id: activeGameId } }">
+            Voltar ao jogo
+          </RouterLink>
+        </Button>
       </CardContent>
     </Card>
 

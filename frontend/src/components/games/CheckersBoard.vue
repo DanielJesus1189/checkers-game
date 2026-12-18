@@ -9,7 +9,7 @@
       :key="index"
       type="button"
       role="gridcell"
-      class="relative flex items-center justify-center"
+      class="checkers-board__square relative flex items-center justify-center"
       :class="cellClasses(cell)"
       :disabled="!cell.square || disabled"
       :aria-label="cellLabel(cell)"

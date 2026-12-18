@@ -3,9 +3,11 @@
     <PageHeader :title="pageTitle" :description="subtitle">
       <template #actions>
         <Button type="button" variant="outline" @click="flip = !flip">{{ spectatorLabels.flipBoard }}</Button>
-        <RouterLink :to="{ name: 'live-games' }" class="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium">
-          {{ spectatorLabels.backToLive }}
-        </RouterLink>
+        <Button as-child variant="outline">
+          <RouterLink :to="{ name: 'live-games' }">
+            {{ spectatorLabels.backToLive }}
+          </RouterLink>
+        </Button>
       </template>
     </PageHeader>
 

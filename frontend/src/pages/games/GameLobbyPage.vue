@@ -23,18 +23,20 @@
       {{ guestLabels.note }}
     </p>
 
-    <Card v-if="activeGameId">
-      <CardContent class="flex flex-wrap items-center justify-between gap-3 pt-6">
-        <div>
-          <p class="font-medium">Tens um jogo em curso.</p>
-          <p class="text-sm text-muted-foreground">Volta ao tabuleiro para continuares a partida.</p>
+    <Card v-if="activeGameId" class="lobby-resume-card">
+      <CardContent class="lobby-resume-card__content">
+        <div class="lobby-resume-card__copy">
+          <span class="lobby-resume-card__indicator" aria-hidden="true"></span>
+          <div>
+            <p class="lobby-resume-card__eyebrow">Partida em curso</p>
+            <p class="text-sm text-muted-foreground">Retoma o jogo de onde ficou.</p>
+          </div>
         </div>
-        <RouterLink
-          :to="{ name: 'live-game', params: { id: activeGameId } }"
-          class="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
-        >
-          Voltar ao jogo
-        </RouterLink>
+        <Button as-child>
+          <RouterLink :to="{ name: 'live-game', params: { id: activeGameId } }">
+            Voltar ao jogo
+          </RouterLink>
+        </Button>
       </CardContent>
     </Card>
 
