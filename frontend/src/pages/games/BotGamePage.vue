@@ -24,7 +24,7 @@
       </CardContent>
     </Card>
 
-    <Card class="max-w-2xl">
+    <Card class="mx-auto max-w-2xl">
       <CardHeader>
         <CardTitle>Novo jogo contra bot</CardTitle>
         <CardDescription>Escolhe o nível, a tua cor e o tempo.</CardDescription>

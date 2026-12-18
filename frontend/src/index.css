@@ -996,7 +996,7 @@
 
 [data-slot="button"]:not([data-variant="ghost"]):not([data-variant="link"]) {
   --button-press-depth: color-mix(in oklch, var(--primary) 76%, black);
-  box-shadow: 0 3px 0 var(--button-press-depth);
+  box-shadow: 0 2px 5px -1px color-mix(in oklch, var(--button-press-depth) 28%, transparent);
   transform: translateY(0);
   transition:
     transform 130ms ease,
@@ -1015,12 +1015,12 @@
 }
 
 [data-slot="button"]:not([data-variant="ghost"]):not([data-variant="link"]):not(:disabled):hover,
-button:not([data-slot="button"]):not(.checkers-board__square):not(.button-quiet):not(:disabled):hover {
+button:not([data-slot="button"]):not(.checkers-board__square):not(.button-quiet):not([data-close-button]):not(:disabled):hover {
   transform: translateY(-1px);
 }
 
 [data-slot="button"]:not([data-variant="ghost"]):not([data-variant="link"]):not(:disabled):active,
-button:not([data-slot="button"]):not(.checkers-board__square):not(.button-quiet):not(:disabled):active {
+button:not([data-slot="button"]):not(.checkers-board__square):not(.button-quiet):not([data-close-button]):not(:disabled):active {
   box-shadow: none;
   transform: translateY(2px);
   transition-duration: 70ms;
@@ -1031,9 +1031,9 @@ button:not([data-slot="button"]):not(.checkers-board__square):not(.button-quiet)
   transform: none;
 }
 
-button:not([data-slot="button"]):not(.checkers-board__square):not(.button-quiet) {
+button:not([data-slot="button"]):not(.checkers-board__square):not(.button-quiet):not([data-close-button]) {
   --button-press-depth: color-mix(in oklch, var(--border) 72%, var(--foreground));
-  box-shadow: 0 2px 0 var(--button-press-depth);
+  box-shadow: 0 2px 5px -1px color-mix(in oklch, var(--button-press-depth) 28%, transparent);
   transform: translateY(0);
   transition:
     transform 130ms ease,
@@ -1042,14 +1042,14 @@ button:not([data-slot="button"]):not(.checkers-board__square):not(.button-quiet)
     color 130ms ease;
 }
 
-button:not([data-slot="button"]):not(.checkers-board__square):not(.button-quiet):disabled {
+button:not([data-slot="button"]):not(.checkers-board__square):not(.button-quiet):not([data-close-button]):disabled {
   box-shadow: none;
   transform: none;
 }
 
 .home-hero__action,
 .account-register {
-  box-shadow: 0 3px 0 color-mix(in oklch, var(--primary) 76%, black);
+  box-shadow: 0 2px 5px -1px color-mix(in oklch, var(--primary) 28%, transparent);
   transform: translateY(0);
   transition:
     transform 130ms ease,
@@ -1070,6 +1070,51 @@ button:not([data-slot="button"]):not(.checkers-board__square):not(.button-quiet)
   transition-duration: 70ms;
 }
 
+.toaster [data-sonner-toast] [data-icon] {
+  visibility: hidden;
+}
+
+.toaster [data-sonner-toast][data-type] [data-close-button] {
+  position: absolute;
+  top: 50%;
+  right: auto;
+  left: 1rem;
+  bottom: auto;
+  display: grid;
+  width: 1.25rem;
+  height: 1.25rem;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+  transform: translateY(-50%);
+  transition: background-color 120ms ease;
+}
+
+.toaster [data-sonner-toast][data-rich-colors="true"][data-type] [data-close-button] {
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.toaster [data-sonner-toast][data-type] [data-close-button]:hover {
+  background: color-mix(in oklch, currentColor 10%, transparent);
+  transform: translateY(-50%);
+}
+
+.toaster [data-sonner-toast][data-type] [data-close-button]:active {
+  box-shadow: none;
+  transform: translateY(-50%);
+}
+
+.toaster [data-sonner-toast][data-type] [data-close-button]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 .tournament-overview[data-slot="card"],
 .lobby-resume-card[data-slot="card"],
 .waiting-game-card[data-slot="card"] {
@@ -1078,8 +1123,8 @@ button:not([data-slot="button"]):not(.checkers-board__square):not(.button-quiet)
 }
 
 .tournament-overview[data-slot="card"] {
-  border-color: color-mix(in oklch, var(--primary) 16%, var(--border));
-  background: color-mix(in oklch, var(--card) 88%, var(--primary));
+  border-color: var(--border);
+  background: var(--card);
 }
 
 .tournament-overview__content[data-slot="card-content"],
