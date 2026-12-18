@@ -1,7 +1,7 @@
 <template>
   <div class="flex min-h-[70vh] items-center justify-center px-4">
     <form class="w-full max-w-md space-y-5" @submit.prevent="handleSubmit">
-      <PageHeader title="Iniciar sessão" description="Acede à tua conta Checkers." />
+      <PageHeader title="Iniciar sessão" description="Acede à tua conta para continuar." />
 
       <div class="space-y-2">
         <Label for="email">E-mail</Label>

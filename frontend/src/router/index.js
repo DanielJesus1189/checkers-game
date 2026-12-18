@@ -67,7 +67,7 @@ router.beforeEach(async (to) => {
     return { name: 'forbidden' }
   }
 
-  document.title = to.meta?.title ? `${to.meta.title} · Checkers` : 'Checkers'
+  document.title = to.meta?.title ? `${to.meta.title} · Damas online` : 'Damas online'
 
   return true
 })

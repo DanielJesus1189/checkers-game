@@ -2,11 +2,7 @@
   <section class="home-page">
     <div class="home-hero">
       <div class="home-hero__copy">
-        <p class="home-hero__eyebrow">Damas portuguesas · Multijogador online</p>
-        <h1>Estratégia, jogada a jogada.</h1>
-        <p class="home-hero__description">
-          Encontra uma partida, acompanha os jogos em direto e descobre quem lidera a classificação.
-        </p>
+        <h1>Damas Online</h1>
         <div class="home-hero__actions">
           <RouterLink
             :to="{ name: 'game-lobby' }"
@@ -21,26 +17,6 @@
             Ver jogos ao vivo
           </RouterLink>
         </div>
-      </div>
-
-      <div class="home-hero__board-wrap" aria-hidden="true">
-        <div class="home-board">
-          <div class="home-board__grid">
-            <span
-              v-for="square in boardSquares"
-              :key="square"
-              class="home-board__square"
-              :class="{ 'home-board__square--dark': isDarkSquare(square) }"
-            >
-              <span
-                v-if="hasPiece(square)"
-                class="home-board__piece"
-                :class="{ 'home-board__piece--dark': isDarkPiece(square) }"
-              ></span>
-            </span>
-          </div>
-        </div>
-        <p class="home-board__caption">Damas portuguesas</p>
       </div>
     </div>
 
@@ -211,23 +187,10 @@ const authStore = useAuthStore()
 const games = useGamesStore()
 const leaderboard = useLeaderboardStore()
 const tournaments = useTournamentsStore()
-const boardSquares = Array.from({ length: 64 }, (_, index) => index)
 const openTournaments = computed(() =>
   tournaments.items.filter((tournament) => tournament.status === 'open').slice(0, 3),
 )
 
-const isDarkSquare = (square) => {
-  const row = Math.floor(square / 8)
-  const column = square % 8
-  return (row + column) % 2 === 1
-}
-
-const hasPiece = (square) => {
-  const row = Math.floor(square / 8)
-  return isDarkSquare(square) && (row < 3 || row > 4)
-}
-
-const isDarkPiece = (square) => Math.floor(square / 8) < 3
 const loadTop = () => leaderboard.loadTop(5).catch(() => {})
 const loadOpenTournaments = () =>
   tournaments.loadList({ nextPage: 1, nextStatus: 'open' }).catch(() => {})

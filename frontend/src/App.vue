@@ -14,14 +14,11 @@
       <div class="site-header__inner">
         <RouterLink
           :to="{ name: 'home' }"
-          class="brand"
-          aria-label="Checkers — página inicial"
+          class="site-title"
+          aria-label="Damas — página inicial"
           @click="closeMenu"
         >
-          <span class="brand__mark" aria-hidden="true">
-            <span></span><span></span><span></span><span></span>
-          </span>
-          <span class="brand__name">Checkers</span>
+          Damas
         </RouterLink>
 
         <button
@@ -111,11 +108,6 @@
     <main class="site-main">
       <RouterView />
     </main>
-
-    <footer class="site-footer">
-      <span>Checkers <span aria-hidden="true">·</span> Damas portuguesas online</span>
-      <RouterLink :to="{ name: 'about' }">Sobre o projeto</RouterLink>
-    </footer>
   </div>
 </template>
 
