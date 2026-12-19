@@ -1,7 +1,6 @@
 # Checkers — Damas portuguesas online
 
-Plataforma distribuída de Damas portuguesas (DAD 2026/27), baseada no
-`Lab 05 - Multiplayer WebSockets`.
+Plataforma distribuída de Damas portuguesas (DAD 2026/27)
 
 ## Arquitetura
 
@@ -18,8 +17,7 @@ api/ -> SQLite, Sanctum, regras económicas e dados persistentes
 - O servidor WebSocket é a autoridade do jogo.
 - Dinheiro e rank só são alterados pela API em transações atómicas e idempotentes.
 - A única regraset de Damas portuguesas está hardcoded em
-  `websockets/state/game.js` e é aplicada pelo servidor WebSocket; não há
-  pacote partilhado nem regras no cliente.
+  `websockets/state/game.js` e é aplicada pelo servidor WebSocket; 
 
 ## Estrutura
 
@@ -73,8 +71,6 @@ Contas de demonstração (todas usam a password `password`):
   `vera.correia@example.com`.
 - Conta bloqueada para testes: `blocked@example.com` (não pode iniciar sessão).
 
-Estas contas são apenas para desenvolvimento local; não use passwords de seed
-em ambientes partilhados ou de produção.
 
 ### WebSocket
 
@@ -91,6 +87,7 @@ npm run dev
 cd frontend
 npm install
 Copy-Item .env.example .env
+npm run build
 npm run dev
 ```
 
