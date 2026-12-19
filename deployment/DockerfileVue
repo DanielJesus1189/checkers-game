@@ -1,11 +1,11 @@
-FROM oven/bun:1.4 AS build-stage
+FROM node:24.12-alpine AS build-stage
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN bun install
+RUN npm ci
 
 COPY . .
-RUN bun run build
+RUN npm run build
 
 FROM nginx:1.30-alpine
 COPY --from=build-stage /app/dist /usr/share/nginx/html

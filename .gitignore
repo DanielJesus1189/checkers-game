@@ -8,6 +8,8 @@ api/vendor/
 .env.*
 !.env.example
 !**/.env.example
+!frontend/.env.production
+!frontend/.env.development
 
 # Base de dados SQLite (e ficheiros WAL/SHM)
 *.sqlite

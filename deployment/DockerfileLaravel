@@ -3,7 +3,9 @@ FROM dunglas/frankenphp:1.13.5-php8.5
 ENV APP_ENV=production
 
 RUN install-php-extensions \
-    pdo_mysql \
+    pdo_sqlite \
+    mbstring \
+    bcmath \
     gd \
     intl \
     zip \
@@ -11,15 +13,22 @@ RUN install-php-extensions \
 
 RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 
-COPY deployment/Caddyfile /etc/frankenphp/Caddyfile
-
-COPY . /app
-
 WORKDIR /app
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
-RUN composer install --no-interaction
+COPY deployment/Caddyfile /etc/frankenphp/Caddyfile
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --prefer-dist --no-interaction --no-scripts --optimize-autoloader
 
-RUN chown -R www-data:www-data /app \
-    && chmod -R 755 /app/storage
+COPY . /app
+
+RUN composer dump-autoload --no-dev --optimize \
+    && php artisan storage:link \
+    && php artisan config:cache \
+    && php artisan route:cache \
+    && php artisan view:cache
+
+RUN touch /app/database/database.sqlite \
+    && chown -R www-data:www-data /app/storage /app/bootstrap/cache /app/database \
+    && chmod -R ug+rwX /app/storage /app/bootstrap/cache /app/database

@@ -3,9 +3,11 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: laravel-app
-  namespace: dad-group-x
+  namespace: dad-group-19
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: laravel-app
@@ -17,12 +19,40 @@ spec:
       priorityClassName: high-priority
       containers:
         - name: api
-          image: registry-172.22.21.115.sslip.io/dad-group-x/api:v1.0.0
+          image: registry-172.22.21.115.sslip.io/dad-group-19/api:v1.1
+          imagePullPolicy: Always
+          env:
+            - name: APP_ENV
+              value: "production"
+            - name: APP_DEBUG
+              value: "false"
+            - name: APP_LOCALE
+              value: "pt_PT"
+            - name: APP_URL
+              value: "http://api-dad-group-19-172.22.21.253.sslip.io"
+            - name: FRONTEND_URL
+              value: "http://web-dad-group-19-172.22.21.253.sslip.io"
+            - name: LOG_CHANNEL
+              value: "stderr"
+            - name: DB_CONNECTION
+              value: "sqlite"
+            - name: DB_DATABASE
+              value: "/app/database/database.sqlite"
+            - name: DB_BUSY_TIMEOUT
+              value: "5000"
+            - name: DB_JOURNAL_MODE
+              value: "WAL"
+            - name: DB_SYNCHRONOUS
+              value: "NORMAL"
+            - name: FILESYSTEM_DISK
+              value: "public"
+            - name: CHECKERS_GATEWAY_URL
+              value: "https://dad-payments-api.vercel.app"
           ports:
             - containerPort: 80
           readinessProbe:
             httpGet:
-              path: /up
+              path: /api/metadata
               port: 80
             initialDelaySeconds: 5
             periodSeconds: 10
@@ -39,9 +69,10 @@ apiVersion: v1
 kind: Service
 metadata:
   name: laravel-app
-  namespace: dad-group-x
+  namespace: dad-group-19
 spec:
   ports:
     - port: 80
+      targetPort: 80
   selector:
     app: laravel-app

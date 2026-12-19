@@ -120,3 +120,10 @@ cd ../frontend
 npm run lint
 npm run build
 ```
+
+## Implantação no cluster Kubernetes
+
+O ficheiro [docs/deploy.md](docs/deploy.md) contém o runbook completo para o grupo 19.
+Os ficheiros em `deployment/` estão preparados para a versão inicial `v1.1`.
+Os valores reais de `APP_KEY` e `SERVICE_TOKEN` devem ser criados manualmente.
+Não devem ser escritos nos ficheiros commitados nem fornecidos por Kubernetes Secrets.

@@ -1,12 +1,22 @@
-FROM oven/bun:1.4
+FROM node:24.12-alpine
 WORKDIR /app
 
+ENV PORT=3001 \
+    STATE_DIR=/app/data \
+    API_URL=http://laravel-app:80/api \
+    CORS_ORIGIN=http://web-dad-group-19-172.22.21.253.sslip.io \
+    SERVICE_TOKEN= \
+    RANKED_ENABLED=true \
+    TOURNAMENTS_REALTIME_ENABLED=true
+
 COPY package.json package-lock.json ./
-RUN bun install
+RUN npm ci --omit=dev
 
 COPY . .
+RUN mkdir -p /app/data \
+    && chown -R node:node /app
 
-EXPOSE 3000
+USER node
 
-ENV PORT=3000
-CMD ["bun", "start"]
+EXPOSE 3001
+CMD ["npm", "start"]
