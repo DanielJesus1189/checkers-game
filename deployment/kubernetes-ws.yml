@@ -1,0 +1,64 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: websocket-server
+  namespace: dad-group-19
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: websocket-server
+  template:
+    metadata:
+      labels:
+        app: websocket-server
+    spec:
+      priorityClassName: low-priority
+      containers:
+        - name: ws
+          image: registry-172.22.21.115.sslip.io/dad-group-19/ws:v1.1
+          imagePullPolicy: Always
+          env:
+            - name: PORT
+              value: "3001"
+            - name: STATE_DIR
+              value: "/app/data"
+            - name: API_URL
+              value: "http://laravel-app:80/api"
+            - name: CORS_ORIGIN
+              value: "http://web-dad-group-19-172.22.21.253.sslip.io"
+            - name: RANKED_ENABLED
+              value: "true"
+            - name: TOURNAMENTS_REALTIME_ENABLED
+              value: "true"
+          ports:
+            - containerPort: 3001
+          readinessProbe:
+            httpGet:
+              path: /socket.io/?EIO=4&transport=polling
+              port: 3001
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "50m"
+            limits:
+              memory: "256Mi"
+              cpu: "200m"
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: websocket-server
+  namespace: dad-group-19
+spec:
+  ports:
+    - port: 3001
+      targetPort: 3001
+  selector:
+    app: websocket-server

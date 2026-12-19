@@ -1,7 +1,6 @@
 # Checkers — Damas portuguesas online
 
-Plataforma distribuída de Damas portuguesas (DAD 2026/27), baseada no
-`Lab 05 - Multiplayer WebSockets`.
+Plataforma distribuída de Damas portuguesas (DAD 2026/27)
 
 ## Arquitetura
 
@@ -18,8 +17,7 @@ api/ -> SQLite, Sanctum, regras económicas e dados persistentes
 - O servidor WebSocket é a autoridade do jogo.
 - Dinheiro e rank só são alterados pela API em transações atómicas e idempotentes.
 - A única regraset de Damas portuguesas está hardcoded em
-  `websockets/state/game.js` e é aplicada pelo servidor WebSocket; não há
-  pacote partilhado nem regras no cliente.
+  `websockets/state/game.js` e é aplicada pelo servidor WebSocket; 
 
 ## Estrutura
 
@@ -42,22 +40,61 @@ base/                 Lab 05 temporário; removido no fim da migração
 | Socket.IO | 3001 |
 | Frontend Vite | 5173 |
 
-## Arranque
+## Modo de desenvolvimento
 
-### API
+Requisitos: PHP 8.3+, Composer 2, Node.js 22.18+ e npm. Os comandos abaixo usam
+PowerShell e devem ser executados em três terminais separados.
+
+Na primeira execução, copie os ficheiros de ambiente de exemplo sem substituir
+configurações locais existentes:
 
 ```powershell
-cd api
-composer install
-Copy-Item .env.example .env
-php artisan key:generate
-New-Item -ItemType File database/database.sqlite -Force
-php artisan migrate:fresh --seed
-php artisan storage:link
-composer run dev
+if (-not (Test-Path .\api\.env)) { Copy-Item .\api\.env.example .\api\.env }
+if (-not (Test-Path .\frontend\.env)) { Copy-Item .\frontend\.env.example .\frontend\.env }
+if (-not (Test-Path .\websockets\.env)) { Copy-Item .\websockets\.env.example .\websockets\.env }
 ```
 
-Contas de demonstração (todas usam a password `password`):
+Gere um token com `php -r "echo bin2hex(random_bytes(32));"` e coloque o mesmo
+valor em `SERVICE_TOKEN` nos ficheiros `api/.env` e `websockets/.env`. Não
+partilhe nem adicione os ficheiros `.env` ao controlo de versão.
+
+**Laravel API — `http://localhost:8000`**
+
+```powershell
+cd .\api
+composer install
+php artisan key:generate
+if (-not (Test-Path .\database\database.sqlite)) { New-Item -ItemType File .\database\database.sqlite | Out-Null }
+php artisan migrate --seed
+php artisan serve
+```
+
+**Vue — abra o URL indicado pelo Vite no terminal (por omissão `http://localhost:5173`)**
+
+```powershell
+cd .\frontend
+npm install
+npm run dev
+```
+
+**WebSocket — `http://localhost:3001`**
+
+```powershell
+cd .\websockets
+npm install
+npm run dev
+```
+
+Inicie primeiro a API e depois os outros serviços. O projeto configura o
+WebSocket para a porta `3001`.
+
+`php artisan migrate --seed` cria as tabelas e os dados de demonstração. Para
+reiniciar a base de dados local do zero, use `php artisan migrate:fresh --seed`;
+este comando apaga todos os dados atuais.
+
+### Contas de demonstração
+
+Todas as contas usam a password `password`:
 
 - Utilizador de teste: `test@example.com`
 - Admin: `admin@example.com`
@@ -73,39 +110,18 @@ Contas de demonstração (todas usam a password `password`):
   `vera.correia@example.com`.
 - Conta bloqueada para testes: `blocked@example.com` (não pode iniciar sessão).
 
-Estas contas são apenas para desenvolvimento local; não use passwords de seed
-em ambientes partilhados ou de produção.
+### Configuração local
 
-### WebSocket
+Os ficheiros `.env.example` já têm os endereços e portas locais predefinidos:
 
-```powershell
-cd websockets
-npm install
-Copy-Item .env.example .env
-npm run dev
-```
-
-### Frontend
-
-```powershell
-cd frontend
-npm install
-Copy-Item .env.example .env
-npm run dev
-```
-
-## Variáveis
-
-- API: `.env.example` — `FRONTEND_URL`, `CHECKERS_GATEWAY_URL`,
-  `CHECKERS_EXCHANGE_RATE`, `CHECKERS_FEE_PERCENT`, `SERVICE_TOKEN`,
-  `DB_JOURNAL_MODE=WAL`.
-- WebSocket: `.env.example` — `PORT=3001`, `API_URL` (inclui `/api`);
-  `CORS_ORIGIN`; `SERVICE_TOKEN`; opcionais `GAME_CLOCK_SECONDS`,
-  `RECONNECT_GRACE_SECONDS`, `DRAW_AGREEMENT_POLICY`, `DRAW_OFFER_COOLDOWN_MS`,
-  `RESULT_RETENTION_MS`, `PERSISTENCE_ATTEMPTS`, `PERSISTENCE_RETRY_DELAY_MS`,
-  `API_TIMEOUT_MS`. `API_BASE_URL` continua aceite como alternativa.
-- Frontend: `.env.example` — `VITE_API_BASE_URL` (inclui `/api`),
-  `VITE_WS_BASE_URL`, `VITE_WEB_BASE_URL`.
+- API (`api/.env`): `FRONTEND_URL=http://localhost:5173`,
+  `DB_CONNECTION=sqlite` e `SERVICE_TOKEN`.
+- WebSocket (`websockets/.env`): `PORT=3001`,
+  `API_URL=http://localhost:8000/api`, `CORS_ORIGIN=http://localhost:5173`
+  e o mesmo `SERVICE_TOKEN` da API.
+- Frontend (`frontend/.env`): `VITE_API_BASE_URL=http://localhost:8000/api`,
+  `VITE_WS_BASE_URL=http://localhost:3001` e
+  `VITE_WEB_BASE_URL=http://localhost:5173`.
 
 ## Verificação
 
@@ -123,3 +139,10 @@ cd ../frontend
 npm run lint
 npm run build
 ```
+
+## Implantação no cluster Kubernetes
+
+O ficheiro [docs/deploy.md](docs/deploy.md) contém o runbook completo para o grupo 19.
+Os ficheiros em `deployment/` estão preparados para a versão inicial `v1.1`.
+Os valores reais de `APP_KEY` e `SERVICE_TOKEN` devem ser criados manualmente.
+Não devem ser escritos nos ficheiros commitados nem fornecidos por Kubernetes Secrets.
